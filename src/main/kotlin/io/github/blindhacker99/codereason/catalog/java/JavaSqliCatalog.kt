@@ -13,6 +13,7 @@ object JavaSqliCatalog : SourceSinkCatalog {
         listOf(
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getParameter", SOURCE, "Servlet request parameter"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getParameterValues", SOURCE, "Servlet request parameter values"),
+            TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getParameterMap", SOURCE, "Servlet parameter map"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getQueryString", SOURCE, "Raw query string"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getHeader", SOURCE, "HTTP request header"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getHeaders", SOURCE, "HTTP request header values"),
@@ -30,6 +31,10 @@ object JavaSqliCatalog : SourceSinkCatalog {
             TaintSpec(SQLI, JAVA, "java.sql.Connection.prepareStatement", SINK, "JDBC prepareStatement", paramIndex = 0),
             TaintSpec(SQLI, JAVA, "java.sql.Connection.prepareCall", SINK, "JDBC prepareCall", paramIndex = 0),
             TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.queryForList", SINK, "Spring JDBC queryForList", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.queryForMap", SINK, "Spring JDBC queryForMap", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.query", SINK, "Spring JDBC query", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.queryForObject", SINK, "Spring JDBC queryForObject", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.execute", SINK, "Spring JDBC execute", paramIndex = 0),
         )
 
     override val sanitizers =

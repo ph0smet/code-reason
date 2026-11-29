@@ -5,6 +5,7 @@ import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
+import de.fraunhofer.aisec.cpg.graph.expressions.Construction
 import de.fraunhofer.aisec.cpg.graph.expressions.Return
 import de.fraunhofer.aisec.cpg.query.QueryTree
 import de.fraunhofer.aisec.cpg.query.dataFlow
@@ -205,6 +206,10 @@ class TaintAnalyzer(private val result: TranslationResult) {
     }
 
     private fun matchCallScore(call: Call, spec: TaintSpec): Int {
+        if (call is Construction && spec.fqn.endsWith(".<init>")) {
+            val className = spec.fqn.removeSuffix(".<init>")
+            if (call.instantiates?.name?.toString() == className || call.type.name.toString() == className) return 95
+        }
         // Prefer resolved names and receiver-qualified source text over a local-name fallback.
         val actual = call.name.toString()
         if (actual == spec.fqn || actual.endsWith(".${spec.fqn}")) return 100

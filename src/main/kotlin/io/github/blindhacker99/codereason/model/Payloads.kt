@@ -60,4 +60,13 @@ data class AnalyzeProjectResult(
     val pythonForEachSummaryLoopsSkippedByBudget: Int = 0,
     val javaMapSummaryEdges: Int = 0,
     val javaMapSummaryUnsupportedOperations: Int = 0,
+    val javaBinaryTransformSummaryEdges: Int = 0,
+    val javaConstantSwitchSummaryEdges: Int = 0,
+    val javaConstantSwitchSummarySwitchesSkippedByBudget: Int = 0,
+    val pythonLocalListIndexSummaryEdges: Int = 0,
+    val pythonLocalListIndexSummaryUnsupportedOperations: Int = 0,
+    val javaServletParameterMapSummaryEdges: Int = 0,
+    val javaServletParameterMapSummaryMapsSkippedByMutation: Int = 0,
+    val javaProcessBuilderListSummaryEdges: Int = 0,
+    val javaProcessBuilderListSummaryConstructorsSkipped: Int = 0,
 )

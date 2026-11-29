@@ -28,6 +28,7 @@ object JavaXssCatalog : SourceSinkCatalog {
             TaintSpec(XSS, JAVA, "java.io.PrintWriter.println", SINK, "PrintWriter println"),
             TaintSpec(XSS, JAVA, "java.io.PrintWriter.print", SINK, "PrintWriter print"),
             TaintSpec(XSS, JAVA, "java.io.PrintWriter.printf", SINK, "PrintWriter formatted output"),
+            TaintSpec(XSS, JAVA, "java.io.PrintWriter.format", SINK, "PrintWriter formatted output"),
         )
 
     override val sanitizers =

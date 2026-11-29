@@ -240,4 +240,86 @@ class TaintCatalogPrecisionIntegrationTest {
             analysis.context.executedFrontends.forEach { it.cleanup() }
         }
     }
+
+    @Test
+    fun `Java conversion and exact sink matching close measured gaps`() {
+        val file = File("src/test/resources/fixtures/java/catalog/JavaMeasuredGapCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaBinaryTransformSummaryStats.edgesAdded > 0)
+            val cmdi = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(13, 19), cmdi.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct().sorted())
+            val conversion = cmdi.single { it.sink.node.location?.region?.startLine == 13 }
+            val evidence = EvidenceChainBuilder().buildChain(conversion)
+            assertTrue(evidence.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:java-content-conversion" in it.edgeToNext.labels })
+
+            val sqli = TaintAnalyzer(analysis.result).analyzeCatalog(JavaSqliCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(25), sqli.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `selected Java switch arm supplies feasible evidence and excludes constant safe arm`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ConstantSwitchSummaryCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaConstantSwitchSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(34), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+            val evidence = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(evidence.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:java-constant-switch-assignment" in it.edgeToNext.labels })
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `ProcessBuilder list summary stops at destructive mutation`() {
+        val file = File("src/test/resources/fixtures/java/catalog/JavaProcessBuilderListCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaProcessBuilderListSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(14), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `Servlet parameter map values remain request controlled`() {
+        val file = File("src/test/resources/fixtures/java/catalog/JavaServletParameterMapCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaServletParameterMapSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(12), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `Python list pop shifts only the selected element to index zero`() {
+        val file = File("src/test/resources/fixtures/python/local_list_index.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.pythonLocalListIndexSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(PythonCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(12), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+            val evidence = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(evidence.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:python-local-list-index" in it.edgeToNext.labels })
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
 }

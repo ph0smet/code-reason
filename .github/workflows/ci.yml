@@ -51,7 +51,7 @@ jobs:
         run: bash scripts/fetch-owasp-benchmarks.sh
 
       - name: OWASP repository benchmark
-        run: ./gradlew owaspBenchmark --no-daemon
+        run: ./gradlew owaspBenchmark -PowaspBenchmarkPerLabel=10 --no-daemon
 
       - name: Upload benchmark report
         if: always()

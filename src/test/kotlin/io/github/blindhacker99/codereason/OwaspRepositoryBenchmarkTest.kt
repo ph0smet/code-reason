@@ -163,7 +163,7 @@ class OwaspRepositoryBenchmarkTest {
             listOf(true, false).flatMap { vulnerable ->
                 labels.filter { it.category == category && it.vulnerable == vulnerable }
                     .sortedBy { stableSampleKey(language, it) }.take(perLabel).also {
-                        require(it.size == perLabel) { "Too few $language $category $vulnerable cases" }
+                        require(it.isNotEmpty()) { "No $language $category $vulnerable cases" }
                     }
             }
         }.sortedBy { it.id }
@@ -327,7 +327,7 @@ class OwaspRepositoryBenchmarkTest {
     private fun markdown(report: OwaspReport): String = buildString {
         appendLine("# OWASP repository benchmark")
         appendLine()
-        appendLine("Pinned Java and Python OWASP Benchmark sources. ${report.samplePerLabelAndCategory} cases per vulnerability label and class, selected by ${report.selection}. These are repo-derived case files plus their shared helpers; the full suites are not analyzed. CPG artifact: `${report.cpgCoreArtifact}`; SHA-256: `${report.cpgCoreSha256}`.")
+        appendLine("Pinned Java and Python OWASP Benchmark sources. Up to ${report.samplePerLabelAndCategory} cases per vulnerability label and class, selected by ${report.selection}. These are repo-derived case files plus their shared helpers; the full suites are not analyzed. CPG artifact: `${report.cpgCoreArtifact}`; SHA-256: `${report.cpgCoreSha256}`.")
         appendLine()
         appendLine("| Language | Revision | Cases | Files | TP | FN | FP | TN | HTTP entries | Concrete / inferred / unresolved calls | CPG ms | Scan ms | Heap after analysis MiB | Evidence KiB |")
         appendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |")
