@@ -94,12 +94,16 @@ fun Server.addAnalyzeProjectTool() {
                 javaBinaryTransformSummaryEdges = analysis.javaBinaryTransformSummaryStats.edgesAdded,
                 javaConstantSwitchSummaryEdges = analysis.javaConstantSwitchSummaryStats.edgesAdded,
                 javaConstantSwitchSummarySwitchesSkippedByBudget = analysis.javaConstantSwitchSummaryStats.switchesSkippedByBudget,
+                pythonLiteralMatchSummaryEdges = analysis.pythonLiteralMatchSummaryStats.edgesAdded,
+                pythonLiteralMatchSummarySwitchesSkippedByBudget = analysis.pythonLiteralMatchSummaryStats.switchesSkippedByBudget,
                 pythonLocalListIndexSummaryEdges = analysis.pythonLocalListIndexSummaryStats.edgesAdded,
                 pythonLocalListIndexSummaryUnsupportedOperations = analysis.pythonLocalListIndexSummaryStats.unsupportedOperations,
                 javaServletParameterMapSummaryEdges = analysis.javaServletParameterMapSummaryStats.edgesAdded,
                 javaServletParameterMapSummaryMapsSkippedByMutation = analysis.javaServletParameterMapSummaryStats.mapsSkippedByMutation,
                 javaProcessBuilderListSummaryEdges = analysis.javaProcessBuilderListSummaryStats.edgesAdded,
                 javaProcessBuilderListSummaryConstructorsSkipped = analysis.javaProcessBuilderListSummaryStats.constructorsSkipped,
+                javaStringBuilderSummaryEdges = analysis.javaStringBuilderSummaryStats.edgesAdded,
+                javaStringBuilderSummaryBuildersSkipped = analysis.javaStringBuilderSummaryStats.buildersSkipped,
             )
 
         CallToolResult(

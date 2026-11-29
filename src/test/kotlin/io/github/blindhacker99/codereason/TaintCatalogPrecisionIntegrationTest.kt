@@ -322,4 +322,64 @@ class TaintCatalogPrecisionIntegrationTest {
                 "code-reason:python-local-list-index" in it.edgeToNext.labels })
         } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
     }
+
+    @Test
+    fun `Python constant arithmetic and literal match keep only feasible command paths`() {
+        val file = File("src/test/resources/fixtures/python/constant_match_cases.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.pythonLiteralMatchSummaryStats.edgesAdded > 0)
+            val analyzer = TaintAnalyzer(analysis.result)
+            val findings = analyzer.analyzeCatalog(PythonCmdiCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(51), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct())
+            assertTrue(analyzer.infeasibleConstantBranchPathsSuppressed >= 3)
+            val evidence = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(evidence.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:python-literal-match-assignment" in it.edgeToNext.labels })
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `Java builder content survives append and bounded suffix replacement`() {
+        val file = File("src/test/resources/fixtures/java/catalog/StringBuilderContentCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertEquals(2, analysis.javaStringBuilderSummaryStats.edgesAdded)
+            assertTrue(analysis.javaStringBuilderSummaryStats.buildersSkipped > 0)
+            val analyzer = TaintAnalyzer(analysis.result)
+            val findings = analyzer.analyzeCatalog(JavaXssCatalog)
+                .filterNot { it.sanitized }
+            assertEquals(listOf(12, 20), findings.mapNotNull { it.sink.node.location?.region?.startLine }
+                .distinct().sorted())
+            assertTrue(analyzer.inferredCallContextPathsSuppressed > 0)
+            assertTrue(analyzer.clearedStringBuilderPathsSuppressed > 0)
+            assertTrue(findings.any { finding -> EvidenceChainBuilder().buildChain(finding).steps.any {
+                it.edgeToNext?.provenance == "code_reason_summary" &&
+                    "code-reason:java-stringbuilder-content" in it.edgeToNext.labels
+            } })
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `inferred library calls do not join unrelated servlet methods`() {
+        val dir = File("src/test/resources/fixtures/java/catalog").canonicalFile
+        val files = listOf("InferredCallContextEarlier.java", "InferredCallContextLater.java")
+            .map { File(dir, it) }
+        val analysis = analyzeProjectSources(files, dir)
+        try {
+            val analyzer = TaintAnalyzer(analysis.result)
+            val findings = analyzer.analyzeCatalog(JavaXssCatalog).filterNot { it.sanitized }
+            assertEquals(2, findings.size)
+            for (finding in findings) {
+                val file = finding.source.node.location?.artifactLocation?.fileName
+                assertEquals(file, finding.sink.node.location?.artifactLocation?.fileName)
+                assertTrue(finding.pathNodes.all { node ->
+                    node.location?.artifactLocation?.fileName?.let { it == file } != false
+                })
+            }
+            assertTrue(analyzer.inferredCallContextPathsSuppressed > 0)
+        } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
 }

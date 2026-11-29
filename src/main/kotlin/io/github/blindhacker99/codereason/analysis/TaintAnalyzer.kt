@@ -4,9 +4,13 @@ import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
+import de.fraunhofer.aisec.cpg.graph.declarations.Variable
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
 import de.fraunhofer.aisec.cpg.graph.expressions.Construction
 import de.fraunhofer.aisec.cpg.graph.expressions.Return
+import de.fraunhofer.aisec.cpg.graph.expressions.MemberCall
+import de.fraunhofer.aisec.cpg.graph.expressions.Reference
+import de.fraunhofer.aisec.cpg.graph.expressions.Literal
 import de.fraunhofer.aisec.cpg.query.QueryTree
 import de.fraunhofer.aisec.cpg.query.dataFlow
 import de.fraunhofer.aisec.cpg.query.May
@@ -32,8 +36,28 @@ data class RawFinding(
 )
 
 class TaintAnalyzer(private val result: TranslationResult) {
+    private enum class PathDecision { ACCEPTED, INFERRED_CONTEXT, REJECTED }
     private val constantBranchFilter = ConstantBranchFilter(result)
+    private val memberCalls by lazy { result.calls.filterIsInstance<MemberCall>() }
+    private val concreteCallRelations by lazy {
+        result.calls.flatMap { call ->
+            val caller = enclosingFunction(call) ?: return@flatMap emptyList()
+            call.invokes.filterNot { it.isInferred }.map { target -> caller to target }
+        }.toSet()
+    }
     var infeasibleConstantBranchPathsSuppressed: Int = 0
+        private set
+    var inferredCallContextPathsSuppressed: Int = 0
+        private set
+    var clearedStringBuilderPathsSuppressed: Int = 0
+        private set
+    var distinctMapKeyPathsSuppressed: Int = 0
+        private set
+    var localAlternativeQueriesAttempted: Int = 0
+        private set
+    var localAlternativePathsRecovered: Int = 0
+        private set
+    var localAlternativeQueriesSkippedByBudget: Int = 0
         private set
     private val springHandlerIds by lazy {
         EntryPointFinder(result).findEntryPoints("http")
@@ -102,6 +126,37 @@ class TaintAnalyzer(private val result: TranslationResult) {
 
         val findings = linkedMapOf<Pair<Node, Node>, RawFinding>()
         val sinkNodeSet = sinkNodes.map { it.node }.toSet()
+        fun record(source: MatchedNode, sink: MatchedNode, pathNodes: List<Node>, tree: QueryTree<Boolean>): PathDecision {
+            if (crossesDistinctConstantMapKeys(pathNodes)) {
+                distinctMapKeyPathsSuppressed++
+                return PathDecision.REJECTED
+            }
+            if (crossesInferredCallContext(pathNodes)) {
+                inferredCallContextPathsSuppressed++
+                return PathDecision.INFERRED_CONTEXT
+            }
+            if (crossesClearedStringBuilder(pathNodes)) {
+                clearedStringBuilderPathsSuppressed++
+                return PathDecision.REJECTED
+            }
+            if (constantBranchFilter.isInfeasible(pathNodes)) {
+                infeasibleConstantBranchPathsSuppressed++
+                return PathDecision.REJECTED
+            }
+            if (sink.spec.fqn == "flask.response.return" && flowsThroughFlaskHeaders(pathNodes))
+                return PathDecision.REJECTED
+            val sanitized = checkSanitization(pathNodes, catalog)
+            val candidate = RawFinding(source, sink, tree, sanitized, catalog, pathNodes)
+            val key = source.node to sink.node
+            val previous = findings[key]
+            // Preserve an unsanitized path if both sanitized and unsanitized paths reach the sink.
+            if (previous == null ||
+                (previous.sanitized && !candidate.sanitized) ||
+                (previous.sanitized == candidate.sanitized && candidate.pathNodes.size < previous.pathNodes.size)) {
+                findings[key] = candidate
+            }
+            return PathDecision.ACCEPTED
+        }
 
         for (source in sourceNodes) {
             val queryResult = dataFlow(
@@ -114,30 +169,34 @@ class TaintAnalyzer(private val result: TranslationResult) {
 
             if (queryResult.value) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
+                val localAlternatives = linkedSetOf<MatchedNode>()
+                val sourceFile = source.node.location?.artifactLocation?.fileName
                 for ((sink, pathNodes) in hitSinks) {
-                    if (crossesDistinctConstantMapKeys(pathNodes)) continue
-                    if (constantBranchFilter.isInfeasible(pathNodes)) {
-                        infeasibleConstantBranchPathsSuppressed++
-                        continue
+                    val decision = record(source, sink, pathNodes, queryResult)
+                    if (decision == PathDecision.INFERRED_CONTEXT && sourceFile != null &&
+                        sink.node.location?.artifactLocation?.fileName == sourceFile) {
+                        localAlternatives.add(sink)
                     }
-                    if (sink.spec.fqn == "flask.response.return" && flowsThroughFlaskHeaders(pathNodes)) continue
-                    val sanitized = checkSanitization(pathNodes, catalog)
-                    val candidate = RawFinding(
-                        source = source,
-                        sink = sink,
-                        queryTree = queryResult,
-                        sanitized = sanitized,
-                        catalog = catalog,
-                        pathNodes = pathNodes,
+                }
+                val unresolved = localAlternatives.filter { (source.node to it.node) !in findings }
+                localAlternativeQueriesSkippedByBudget += (unresolved.size - 8).coerceAtLeast(0)
+                for (sink in unresolved.take(8)) {
+                    localAlternativeQueriesAttempted++
+                    val localResult = dataFlow(
+                        startNode = source.node,
+                        direction = Forward(GraphToFollow.DFG),
+                        type = May,
+                        scope = Interprocedural(),
+                        earlyTermination = { candidate ->
+                            candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
+                        },
+                        predicate = { candidate -> candidate === sink.node },
                     )
-                    val key = source.node to sink.node
-                    val previous = findings[key]
-                    // Preserve an unsanitized path if both sanitized and unsanitized paths reach the sink.
-                    if (previous == null ||
-                        (previous.sanitized && !candidate.sanitized) ||
-                        (previous.sanitized == candidate.sanitized && candidate.pathNodes.size < previous.pathNodes.size)) {
-                        findings[key] = candidate
+                    if (!localResult.value) continue
+                    val recovered = extractHitSinks(localResult, listOf(sink)).any { (hit, path) ->
+                        record(source, hit, path, localResult) == PathDecision.ACCEPTED
                     }
+                    if (recovered) localAlternativePathsRecovered++
                 }
             }
         }
@@ -233,11 +292,13 @@ class TaintAnalyzer(private val result: TranslationResult) {
 
     private fun crossesDistinctConstantMapKeys(path: List<Node>): Boolean {
         val subscript = Regex("""^([A-Za-z_]\w*)\[['"]([^'"]+)['"]\]$""")
+        val memberGet = Regex("""^([A-Za-z_]\w*)\.get\(['"]([^'"]+)['"]\)$""")
+        fun key(code: String) = subscript.matchEntire(code) ?: memberGet.matchEntire(code)
         for (index in path.indices) {
-            val first = subscript.matchEntire(path[index].code?.trim().orEmpty()) ?: continue
+            val first = key(path[index].code?.trim().orEmpty()) ?: continue
             for (next in index + 1 until path.size) {
                 val code = path[next].code?.trim().orEmpty()
-                val second = subscript.matchEntire(code)
+                val second = key(code)
                 if (second != null) {
                     if (first.groupValues[1] == second.groupValues[1] &&
                         first.groupValues[2] != second.groupValues[2]) return true
@@ -248,6 +309,50 @@ class TaintAnalyzer(private val result: TranslationResult) {
             }
         }
         return false
+    }
+
+    /** An inferred library body must return to the same concrete function that entered it. */
+    private fun crossesInferredCallContext(path: List<Node>): Boolean {
+        var priorConcrete: Function? = null
+        var throughInferred = false
+        for (node in path) {
+            val owner = (node as? Function) ?: enclosingFunction(node) ?: continue
+            if (owner.isInferred) {
+                throughInferred = true
+            } else {
+                if (throughInferred && priorConcrete != null && priorConcrete !== owner &&
+                    (priorConcrete to owner) !in concreteCallRelations &&
+                    (owner to priorConcrete) !in concreteCallRelations) return true
+                priorConcrete = owner
+                throughInferred = false
+            }
+        }
+        return false
+    }
+
+    private fun crossesClearedStringBuilder(path: List<Node>): Boolean = path.any { node ->
+        val conversion = node as? MemberCall ?: return@any false
+        if (conversion.name.localName != "toString") return@any false
+        val builder = (conversion.base as? Reference)?.refersTo as? Variable ?: return@any false
+        if (builder.type.name.toString() != "java.lang.StringBuilder") return@any false
+        val owner = enclosingFunction(conversion) ?: return@any false
+        val file = conversion.location?.artifactLocation?.fileName ?: return@any false
+        val end = conversion.location?.region?.startLine ?: return@any false
+        val start = builder.location?.region?.startLine ?: return@any false
+        val reset = memberCalls.filter { call ->
+            call.name.localName == "setLength" && enclosingFunction(call) === owner &&
+                call.location?.artifactLocation?.fileName == file &&
+                call.location?.region?.startLine?.let { it in (start + 1)..<end } == true &&
+                (call.base as? Reference)?.refersTo === builder &&
+                ((call.arguments.singleOrNull() as? Literal<*>)?.value as? Number)?.toLong() == 0L
+        }.maxByOrNull { it.location?.region?.startLine ?: 0 } ?: return@any false
+        val resetLine = reset.location?.region?.startLine ?: return@any false
+        memberCalls.none { call ->
+            call.name.localName in setOf("append", "insert", "replace") &&
+                enclosingFunction(call) === owner && call.location?.artifactLocation?.fileName == file &&
+                call.location?.region?.startLine?.let { it in (resetLine + 1)..<end } == true &&
+                (call.base as? Reference)?.refersTo === builder
+        }
     }
 
     private fun flowsThroughFlaskHeaders(path: List<Node>): Boolean {

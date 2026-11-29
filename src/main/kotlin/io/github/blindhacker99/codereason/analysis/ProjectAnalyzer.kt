@@ -19,9 +19,11 @@ data class ProjectAnalysis(
     val javaMapSummaryStats: JavaMapSummaryStats,
     val javaBinaryTransformSummaryStats: JavaBinaryTransformSummaryStats,
     val javaConstantSwitchSummaryStats: JavaConstantSwitchSummaryStats,
+    val pythonLiteralMatchSummaryStats: PythonLiteralMatchSummaryStats,
     val pythonLocalListIndexSummaryStats: PythonLocalListIndexSummaryStats,
     val javaServletParameterMapSummaryStats: JavaServletParameterMapSummaryStats,
     val javaProcessBuilderListSummaryStats: JavaProcessBuilderListSummaryStats,
+    val javaStringBuilderSummaryStats: JavaStringBuilderSummaryStats,
 )
 
 /** Shared production analysis configuration, also used by the labeled benchmark. */
@@ -51,11 +53,15 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File): ProjectAnaly
     val forEachSummaryStats = addPythonForEachSummaries(result)
     val mapSummaryStats = addJavaLocalMapSummaries(result)
     val binaryTransformSummaryStats = addJavaBinaryTransformSummaries(result)
-    val switchSummaryStats = ConstantBranchFilter(result).addFeasibleSwitchSummaries()
+    val branchFilter = ConstantBranchFilter(result)
+    val switchSummaryStats = branchFilter.addFeasibleSwitchSummaries()
+    val matchSummaryStats = branchFilter.addFeasiblePythonMatchSummaries()
     val pythonListIndexStats = addPythonLocalListIndexSummaries(result)
     val servletMapStats = addJavaServletParameterMapSummaries(result)
     val processBuilderListStats = addJavaProcessBuilderListSummaries(result)
+    val stringBuilderStats = addJavaStringBuilderSummaries(result)
     return ProjectAnalysis(context, result, summaryStats, javaSummaryStats, configSummaryStats,
         forEachSummaryStats, mapSummaryStats, binaryTransformSummaryStats, switchSummaryStats,
-        pythonListIndexStats, servletMapStats, processBuilderListStats)
+        matchSummaryStats,
+        pythonListIndexStats, servletMapStats, processBuilderListStats, stringBuilderStats)
 }

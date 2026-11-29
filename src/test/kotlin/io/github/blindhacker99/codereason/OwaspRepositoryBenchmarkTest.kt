@@ -54,6 +54,12 @@ private data class OwaspRepositoryResult(
     val callsWithConcreteTarget: Int,
     val callsWithInferredTargetOnly: Int,
     val callsWithNoTarget: Int,
+    val inferredCallContextPathsSuppressed: Int,
+    val clearedStringBuilderPathsSuppressed: Int,
+    val distinctMapKeyPathsSuppressed: Int,
+    val localAlternativeQueriesAttempted: Int,
+    val localAlternativePathsRecovered: Int,
+    val localAlternativeQueriesSkippedByBudget: Int,
     val httpEntrypointsInCases: Int,
     val analysisMs: Double,
     val scanMsByCategory: Map<String, Double>,
@@ -110,7 +116,7 @@ class OwaspRepositoryBenchmarkTest {
         )
         val verdicts = repositories.flatMap { it.cases }.groupingBy { it.verdict }.eachCount()
         val report = OwaspReport(
-            schemaVersion = 3,
+            schemaVersion = 4,
             samplePerLabelAndCategory = perLabel,
             selection = "SHA-256(language:category:label:case-id), lowest hashes first",
             javaVersion = System.getProperty("java.version"),
@@ -198,12 +204,13 @@ class OwaspRepositoryBenchmarkTest {
                 .mapNotNull { it.file?.let(::File)?.name }.toSet()
             val profile = if (language == "java") LanguageProfile.JAVA else LanguageProfile.PYTHON
             val scanMs = linkedMapOf<String, Double>()
+            val analyzers = supportedCategories.associateWith { TaintAnalyzer(result) }
             val findingsByCategory = supportedCategories.associateWith { category ->
                 val catalog = CatalogRegistry.getCatalogs(
                     VulnClass.entries.single { it.name.equals(category, ignoreCase = true) }, profile,
                 ).single()
                 val started = System.nanoTime()
-                TaintAnalyzer(result).analyzeCatalog(catalog).also { scanMs[category] = elapsedMs(started) }
+                analyzers.getValue(category).analyzeCatalog(catalog).also { scanMs[category] = elapsedMs(started) }
             }
             val cases = selected.map { label ->
                 val fileName = caseFiles.getValue(label).name
@@ -214,6 +221,7 @@ class OwaspRepositoryBenchmarkTest {
                     val sourceFile = File(finding.source.node.location?.artifactLocation?.fileName.orEmpty()).name
                     sourceFile.isEmpty() || (sourceFile.startsWith("BenchmarkTest") && sourceFile != fileName)
                 }
+                val examples = (caseOrHelperFindings + findings.filter { it !in caseOrHelperFindings }).take(3)
                 val verdict = when {
                     caseOrHelperFindings.isNotEmpty() && label.vulnerable -> "tp"
                     label.vulnerable -> "fn"
@@ -238,11 +246,11 @@ class OwaspRepositoryBenchmarkTest {
                         sourceFile.startsWith("BenchmarkTest") && sourceFile != fileName
                     },
                     httpEntrypointDetected = fileName in entryFiles,
-                    evidenceBytes = findings.take(3).sumOf { finding ->
+                    evidenceBytes = examples.sumOf { finding ->
                         json.encodeToString(EvidenceChainBuilder().buildChain(finding))
                             .toByteArray(StandardCharsets.UTF_8).size
                     },
-                    pathExamples = findings.take(3).map { finding ->
+                    pathExamples = examples.map { finding ->
                         finding.pathNodes.take(30).map { node ->
                             "${File(node.location?.artifactLocation?.fileName.orEmpty()).name}:" +
                                 "${node.location?.region?.startLine ?: 0}:${node.code?.take(100).orEmpty()}"
@@ -292,6 +300,12 @@ class OwaspRepositoryBenchmarkTest {
                 callsWithConcreteTarget = calls.count { it.invokes.any { target -> !target.isInferred } },
                 callsWithInferredTargetOnly = calls.count { it.invokes.isNotEmpty() && it.invokes.all { target -> target.isInferred } },
                 callsWithNoTarget = calls.count { it.invokes.isEmpty() },
+                inferredCallContextPathsSuppressed = analyzers.values.sumOf { it.inferredCallContextPathsSuppressed },
+                clearedStringBuilderPathsSuppressed = analyzers.values.sumOf { it.clearedStringBuilderPathsSuppressed },
+                distinctMapKeyPathsSuppressed = analyzers.values.sumOf { it.distinctMapKeyPathsSuppressed },
+                localAlternativeQueriesAttempted = analyzers.values.sumOf { it.localAlternativeQueriesAttempted },
+                localAlternativePathsRecovered = analyzers.values.sumOf { it.localAlternativePathsRecovered },
+                localAlternativeQueriesSkippedByBudget = analyzers.values.sumOf { it.localAlternativeQueriesSkippedByBudget },
                 httpEntrypointsInCases = cases.count { it.httpEntrypointDetected },
                 analysisMs = analysisMs,
                 scanMsByCategory = scanMs,
@@ -344,6 +358,6 @@ class OwaspRepositoryBenchmarkTest {
             appendLine("| ${repo.language} | ${duration(probe.entrypointLookupMs)} | ${duration(probe.callSliceMs)} / ${probe.callSliceFunctions ?: "n/a"} | ${duration(probe.callPathMs)} / ${probe.callPathsFound ?: "n/a"} | ${duration(probe.dataflowTraversalMs)} / ${probe.dataflowReachable ?: "n/a"} | ${duration(probe.evidenceBuildMs)} / ${probe.evidenceBytes ?: "n/a"} |")
         }
         appendLine()
-        appendLine("TP=${report.truePositive}, FN=${report.falseNegative}, FP=${report.falsePositive}, TN=${report.trueNegative}. Cross-case source paths observed: ${report.repositories.sumOf { repo -> repo.cases.sumOf { it.pathsWithSourceInAnotherCase } }}. JSON report size: ${report.reportBytes} bytes. Verdicts use OWASP category labels and unsanitized paths with a sink in the case file and a source in that case or its shared helpers. Cross-case-only paths do not determine a case-level verdict; their counts remain in JSON. Evidence bytes include up to three serialized paths per case. Concrete DFG-edge and source/sink location counts are in JSON. Warm primitive probes use one selected HTTP entrypoint and one finding per language; they are latency samples without independent correctness labels. Times are single runs in one JVM; heap is an after-analysis observation, not peak RSS. Misses can reflect unsupported framework semantics, incomplete dependencies, or graph limitations. This sampled result is not a full OWASP scorecard.")
+        appendLine("TP=${report.truePositive}, FN=${report.falseNegative}, FP=${report.falsePositive}, TN=${report.trueNegative}. Accepted cross-case source paths: ${report.repositories.sumOf { repo -> repo.cases.sumOf { it.pathsWithSourceInAnotherCase } }}. Rejected inferred-context candidate paths: ${report.repositories.sumOf { it.inferredCallContextPathsSuppressed }}; cleared-builder paths: ${report.repositories.sumOf { it.clearedStringBuilderPathsSuppressed }}; distinct-map-key paths: ${report.repositories.sumOf { it.distinctMapKeyPathsSuppressed }}. Same-file alternative queries attempted/recovered/skipped by budget: ${report.repositories.sumOf { it.localAlternativeQueriesAttempted }}/${report.repositories.sumOf { it.localAlternativePathsRecovered }}/${report.repositories.sumOf { it.localAlternativeQueriesSkippedByBudget }}. JSON report size: ${report.reportBytes} bytes. Verdicts use OWASP category labels and unsanitized paths with a sink in the case file and a source in that case or its shared helpers. Cross-case-only accepted paths do not determine a case-level verdict. Rejected candidate counts are scan diagnostics, not a count of every imprecise edge in the CPG. Evidence bytes include up to three serialized paths per case. Concrete DFG-edge and source/sink location counts are in JSON. Warm primitive probes use one selected HTTP entrypoint and one finding per language; they are latency samples without independent correctness labels. Times are single runs in one JVM; heap is an after-analysis observation, not peak RSS. Misses can reflect unsupported framework semantics, incomplete dependencies, or graph limitations. This sampled result is not a full OWASP scorecard.")
     }
 }
