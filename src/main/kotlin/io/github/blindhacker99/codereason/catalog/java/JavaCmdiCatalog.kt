@@ -12,6 +12,7 @@ object JavaCmdiCatalog : SourceSinkCatalog {
     override val sources =
         listOf(
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getParameter", SOURCE, "Servlet request parameter"),
+            TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getParameterValues", SOURCE, "Servlet request parameter values"),
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getQueryString", SOURCE, "Raw query string"),
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getHeader", SOURCE, "HTTP request header"),
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getHeaders", SOURCE, "HTTP request header values"),
