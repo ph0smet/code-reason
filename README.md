@@ -88,6 +88,7 @@ The marquee value is the **navigation** and **data flow** primitives; the agent 
 ## Prerequisites
 
 - JDK 21
+- JEP 4.3.1 for Python analysis and the Python integration tests; see [benchmark setup](docs/benchmark.md#run-locally)
 
 The build pulls CPG artifacts from Maven Central and Sonatype Central Snapshots (the latter for `main-SNAPSHOT` until CPG 11.x lands as a stable release on Central). No sibling checkouts required.
 
@@ -106,6 +107,8 @@ The launcher lands at `build/install/code-reason/bin/code-reason`.
 ```
 
 Integration tests run the full pipeline against small Java and Python fixtures.
+
+Framework handler detection and exact project overrides are described in [docs/entrypoints.md](docs/entrypoints.md).
 
 For reproducible Java and Python correctness and latency measurements, run the labeled benchmark described in [docs/benchmark.md](docs/benchmark.md). CI publishes its JSON and Markdown report as an artifact. The current corpus exposes both a Java miss and a Python false positive, so catalog scan findings should be verified with the graph query tools.
 

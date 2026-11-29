@@ -68,10 +68,14 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+val jepLibraryPath = providers.gradleProperty("jepLibraryPath")
+    .orElse(providers.environmentVariable("JEP_LIBRARY_PATH"))
+
 tasks.test {
     useJUnitPlatform()
     exclude("**/LabeledBenchmarkTest.class")
     maxHeapSize = "4g"
+    jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
 }
 
 tasks.register<Test>("benchmark") {
@@ -82,11 +86,7 @@ tasks.register<Test>("benchmark") {
     useJUnitPlatform()
     include("**/LabeledBenchmarkTest.class")
     maxHeapSize = "4g"
-    providers.gradleProperty("jepLibraryPath")
-        .orElse(providers.environmentVariable("JEP_LIBRARY_PATH"))
-        .orNull?.let { path ->
-        jvmArgs("-Djava.library.path=$path")
-    }
+    jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
     systemProperty(
         "benchmark.output",
         providers.gradleProperty("benchmarkOutput")

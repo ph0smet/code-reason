@@ -6,6 +6,7 @@ import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.github.blindhacker99.codereason.analysis.CallGraphNavigator
 import io.github.blindhacker99.codereason.analysis.EntryPointFinder
+import io.github.blindhacker99.codereason.analysis.EntryPointOverride
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
@@ -38,6 +39,8 @@ data class FindCallPathsPayload(
     @Description("Maximum call hops, 0-30. Default: 8.") val maxDepth: Int? = null,
     @Description("Maximum paths to return, 1-100. Default: 10.") val maxPaths: Int? = null,
     @Description("Maximum call edges to explore, 1-100000. Default: 5000.") val maxExploredEdges: Int? = null,
+    @Description("Optional entrypoint include/exclude rules for default-source mode, in addition to analysis overrides.")
+    val entryPointOverrides: List<EntryPointOverride>? = null,
 )
 
 fun Server.addSliceCallGraphTool() {
@@ -75,13 +78,12 @@ fun Server.addFindCallPathsTool() {
         val sources = if (sourceSpecified) {
             listOf(resolveUniqueFunction(result, payload.sourceFunctionName, payload.sourceFile, payload.sourceLine, payload.sourceFunctionId))
         } else {
-            val entries = EntryPointFinder(result).findEntryPoints()
+            val entries = EntryPointFinder(result).findEntryPoints(
+                overrides = globalEntryPointOverrides + payload.entryPointOverrides.orEmpty()
+            )
+            val entryIds = entries.map { it.functionId }.toSet()
             result.functions.filter { function ->
-                entries.any { entry ->
-                    entry.functionName == function.name.toString() &&
-                        entry.file == function.location?.artifactLocation?.fileName &&
-                        entry.line == function.location?.region?.startLine
-                }
+                function.id.toString() in entryIds
             }
         }
         require(sources.isNotEmpty()) {

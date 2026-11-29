@@ -32,9 +32,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build & test
-        run: ./gradlew build --no-daemon
-
       - name: Install Python bridge for benchmark
         run: |
           python3 -m venv "$RUNNER_TEMP/cpg-python"
@@ -43,6 +40,9 @@ jobs:
           echo "CPG_PYTHON_VIRTUALENV=$RUNNER_TEMP/cpg-python" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$site_packages" >> "$GITHUB_ENV"
           echo "JEP_LIBRARY_PATH=$site_packages/jep" >> "$GITHUB_ENV"
+
+      - name: Build & test
+        run: ./gradlew build --no-daemon
 
       - name: Labeled benchmark
         run: ./gradlew benchmark --no-daemon

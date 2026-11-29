@@ -4,6 +4,7 @@ import de.fraunhofer.aisec.cpg.graph.calls
 import de.fraunhofer.aisec.cpg.graph.functions
 import de.fraunhofer.aisec.cpg.graph.nodes
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
+import io.github.blindhacker99.codereason.analysis.EntryPointFinder
 import io.github.blindhacker99.codereason.model.AnalyzeProjectPayload
 import io.github.blindhacker99.codereason.model.AnalyzeProjectResult
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -37,13 +38,25 @@ fun Server.addAnalyzeProjectTool() {
 
         // Clean up previous analysis if any
         globalTranslationContext?.executedFrontends?.forEach { it.cleanup() }
+        globalAnalysisResult = null
+        globalTranslationContext = null
+        globalEntryPointOverrides = emptyList()
 
         val analysis = analyzeProjectSources(sourceFiles.map(::File), topLevel)
         val ctx = analysis.context
         val result = analysis.result
 
+        val overrides = payload.entryPointOverrides.orEmpty()
+        try {
+            EntryPointFinder(result).findEntryPoints(overrides = overrides)
+        } catch (e: Exception) {
+            ctx.executedFrontends.forEach { it.cleanup() }
+            throw e
+        }
+
         globalAnalysisResult = result
         globalTranslationContext = ctx
+        globalEntryPointOverrides = overrides
 
         val analysisResult =
             AnalyzeProjectResult(
