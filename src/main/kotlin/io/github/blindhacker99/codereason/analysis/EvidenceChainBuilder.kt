@@ -1,12 +1,15 @@
 package io.github.blindhacker99.codereason.analysis
 
 import de.fraunhofer.aisec.cpg.graph.Node
+import de.fraunhofer.aisec.cpg.graph.edges.flows.ContextSensitiveDataflow
 import de.fraunhofer.aisec.cpg.graph.declarations.Declaration
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import de.fraunhofer.aisec.cpg.graph.declarations.Variable
 import de.fraunhofer.aisec.cpg.graph.expressions.*
 import io.github.blindhacker99.codereason.model.EvidenceChain
 import io.github.blindhacker99.codereason.model.EvidenceStep
+import io.github.blindhacker99.codereason.model.DfgEdgeEvidence
+import io.github.blindhacker99.codereason.model.AnalysisGap
 import io.github.blindhacker99.codereason.model.LocationInfo
 import io.github.blindhacker99.codereason.model.ReasoningInfo
 
@@ -14,6 +17,8 @@ class EvidenceChainBuilder {
 
     fun buildChain(finding: RawFinding, catalogFinding: Boolean = true): EvidenceChain {
         val steps = finding.pathNodes.mapIndexed { index, node ->
+            val next = finding.pathNodes.getOrNull(index + 1)
+            val edge = next?.let { target -> node.nextDFGEdges.firstOrNull { it.end == target } }
             EvidenceStep(
                 step = index + 1,
                 nodeId = node.id.toString(),
@@ -22,8 +27,34 @@ class EvidenceChainBuilder {
                 file = node.location?.artifactLocation?.fileName,
                 line = node.location?.region?.startLine,
                 explanation = explainNode(node, index, finding, catalogFinding),
+                edgeToNext = next?.let {
+                    DfgEdgeEvidence(
+                        observed = edge != null,
+                        provenance = when {
+                            edge == null -> "missing_in_current_graph"
+                            edge.functionSummary -> "cpg_function_summary"
+                            else -> "cpg_dataflow"
+                        },
+                        edgeType = edge?.let { it::class.simpleName },
+                        granularity = edge?.granularity?.let { it::class.simpleName },
+                        contextSensitive = edge is ContextSensitiveDataflow,
+                        functionSummary = edge?.functionSummary == true,
+                        inferredEndpoint = node.isInferred || it.isInferred,
+                    )
+                },
             )
         }
+
+        val gaps = finding.pathNodes.filterIsInstance<Call>().mapNotNull { call ->
+            val reason = when {
+                call.invokes.isEmpty() -> "NO_TARGET"
+                call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"
+                else -> null
+            } ?: return@mapNotNull null
+            AnalysisGap(call.id.toString(), reason, call.code?.take(160),
+                call.location?.artifactLocation?.fileName, call.location?.region?.startLine)
+        }.distinctBy { it.nodeId }
+        val missingEdges = steps.count { it.edgeToNext?.observed == false }
 
         return EvidenceChain(
             source = toLocationInfo(finding.source),
@@ -33,6 +64,13 @@ class EvidenceChainBuilder {
             pathLength = finding.pathNodes.size,
             steps = steps,
             reasoning = buildReasoning(finding),
+            analysisGaps = gaps,
+            coverageStatus = if (gaps.isEmpty() && missingEdges == 0) "observed_path" else "partial_path",
+            limitations = buildList {
+                if (gaps.isNotEmpty()) add("UNRESOLVED_OR_INFERRED_CALLS_ON_PATH")
+                if (missingEdges > 0) add("PATH_EDGE_NOT_IN_CURRENT_GRAPH")
+                add("REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE")
+            },
         )
     }
 
@@ -72,9 +110,9 @@ class EvidenceChainBuilder {
         val sinkName = finding.sink.node.code ?: finding.sink.spec.fqn
 
         val summary = if (finding.sanitized) {
-            "Data flow from '$sourceName' reaches '$sinkName' but passes through a sanitizer"
+            "The CPG shows a path from '$sourceName' to '$sinkName' through a configured sanitizer"
         } else {
-            "Data flow from '$sourceName' reaches '$sinkName' without sanitization"
+            "The CPG shows a path from '$sourceName' to '$sinkName'; no configured sanitizer was observed on it"
         }
 
         return ReasoningInfo(
@@ -86,7 +124,7 @@ class EvidenceChainBuilder {
 
     private fun buildAssumptionList(finding: RawFinding): List<String> {
         val assumptions = mutableListOf<String>()
-        assumptions.add("Interprocedural analysis assumed complete DFG construction")
+        assumptions.add("This path depends on the current CPG data-flow model and configured catalog")
 
         if (finding.pathNodes.size > 10) {
             assumptions.add("Long taint path (${finding.pathNodes.size} nodes) — may include false positive propagation")

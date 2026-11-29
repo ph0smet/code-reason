@@ -23,7 +23,10 @@ object JavaSqliCatalog : SourceSinkCatalog {
             TaintSpec(SQLI, JAVA, "java.sql.Statement.executeQuery", SINK, "JDBC executeQuery", paramIndex = 0),
             TaintSpec(SQLI, JAVA, "java.sql.Statement.executeUpdate", SINK, "JDBC executeUpdate", paramIndex = 0),
             TaintSpec(SQLI, JAVA, "java.sql.Statement.execute", SINK, "JDBC execute", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "java.sql.Statement.addBatch", SINK, "JDBC SQL batch addition", paramIndex = 0),
             TaintSpec(SQLI, JAVA, "java.sql.Connection.prepareStatement", SINK, "JDBC prepareStatement", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "java.sql.Connection.prepareCall", SINK, "JDBC prepareCall", paramIndex = 0),
+            TaintSpec(SQLI, JAVA, "org.springframework.jdbc.core.JdbcTemplate.queryForList", SINK, "Spring JDBC queryForList", paramIndex = 0),
         )
 
     override val sanitizers =

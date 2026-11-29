@@ -5,12 +5,16 @@ import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
+import de.fraunhofer.aisec.cpg.graph.expressions.Return
 import de.fraunhofer.aisec.cpg.query.QueryTree
 import de.fraunhofer.aisec.cpg.query.dataFlow
 import de.fraunhofer.aisec.cpg.query.May
 import io.github.blindhacker99.codereason.catalog.SourceSinkCatalog
 import io.github.blindhacker99.codereason.catalog.TaintKind
 import io.github.blindhacker99.codereason.catalog.TaintSpec
+import io.github.blindhacker99.codereason.model.AnalysisGap
+import io.github.blindhacker99.codereason.model.CatalogCoverage
+import io.github.blindhacker99.codereason.model.CatalogMatchLocation
 
 data class MatchedNode(
     val node: Node,
@@ -31,6 +35,57 @@ class TaintAnalyzer(private val result: TranslationResult) {
         EntryPointFinder(result).findEntryPoints("http")
             .filter { it.framework == "spring" }
             .map { it.functionId }.toSet()
+    }
+    private val flaskHandlerIds by lazy {
+        EntryPointFinder(result).findEntryPoints("http")
+            .filter { it.framework == "flask" }
+            .map { it.functionId }.toSet()
+    }
+
+    fun coverage(catalog: SourceSinkCatalog): CatalogCoverage {
+        val sources = findMatchingNodes(catalog.sources)
+        val sinks = findMatchingNodes(catalog.sinks)
+        val extension = if (catalog.language.name == "JAVA") ".java" else ".py"
+        val calls = result.calls.filter { it.location?.artifactLocation?.fileName?.endsWith(extension) == true }
+        val gaps = calls.mapNotNull { call ->
+            val reason = when {
+                call.invokes.isEmpty() -> "NO_TARGET"
+                call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"
+                else -> return@mapNotNull null
+            }
+            AnalysisGap(call.id.toString(), reason, call.code?.take(160),
+                call.location?.artifactLocation?.fileName, call.location?.region?.startLine)
+        }
+        fun example(match: MatchedNode) = CatalogMatchLocation(
+            spec = match.spec.fqn,
+            nodeId = match.node.id.toString(),
+            file = match.node.location?.artifactLocation?.fileName,
+            line = match.node.location?.region?.startLine,
+            code = match.node.code?.take(160),
+        )
+        return CatalogCoverage(
+            language = catalog.language.name.lowercase(),
+            vulnClass = catalog.vulnClass.name.lowercase(),
+            sourceCandidates = sources.size,
+            sinkCandidates = sinks.size,
+            matchedSourcesBySpec = sources.groupingBy { it.spec.fqn }.eachCount(),
+            matchedSinksBySpec = sinks.groupingBy { it.spec.fqn }.eachCount(),
+            sourceExamples = sources.take(10).map(::example),
+            sinkExamples = sinks.take(10).map(::example),
+            sourceExamplesTruncated = sources.size > 10,
+            sinkExamplesTruncated = sinks.size > 10,
+            unresolvedCalls = gaps.count { it.reason == "NO_TARGET" },
+            inferredOnlyCalls = gaps.count { it.reason == "INFERRED_TARGET_ONLY" },
+            callGapExamples = gaps.take(10),
+            callGapExamplesTruncated = gaps.size > 10,
+            status = when {
+                sources.isEmpty() -> "no_catalog_source"
+                sinks.isEmpty() -> "no_catalog_sink"
+                gaps.isNotEmpty() -> "partial_call_resolution"
+                else -> "catalog_matches_observed"
+            },
+            limitations = listOf("REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE", "LIBRARY_SUMMARIES_PARTIAL"),
+        )
     }
 
     fun analyzeCatalog(catalog: SourceSinkCatalog): List<RawFinding> {
@@ -56,6 +111,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
             if (queryResult.value) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
                 for ((sink, pathNodes) in hitSinks) {
+                    if (crossesDistinctConstantMapKeys(pathNodes)) continue
                     val sanitized = checkSanitization(pathNodes, catalog)
                     val candidate = RawFinding(
                         source = source,
@@ -90,25 +146,36 @@ class TaintAnalyzer(private val result: TranslationResult) {
         }
 
         for (spec in specs) {
+            val extension = if (spec.language.name == "JAVA") ".java" else ".py"
+            fun inLanguage(node: Node) = node.location?.artifactLocation?.fileName?.endsWith(extension) == true
             when (spec.kind) {
                 TaintKind.SOURCE -> {
-                    result.calls.forEach { call ->
+                    result.calls.filter(::inLanguage).forEach { call ->
                         add(call, spec, matchCallScore(call, spec))
                     }
-                    result.functions.forEach { func ->
+                    result.functions.filter(::inLanguage).forEach { func ->
                         func.parameters.forEach { param ->
                             if (matchesParamSpec(param, func, spec)) add(param, spec, 100)
                         }
                     }
                 }
                 TaintKind.SINK -> {
-                    result.calls.forEach { call ->
+                    result.calls.filter(::inLanguage).forEach { call ->
                         val node = if (spec.paramIndex != null) call.arguments.getOrNull(spec.paramIndex) else call
                         if (node != null) add(node, spec, matchCallScore(call, spec))
                     }
+                    if (spec.fqn == "flask.response.return") {
+                        result.nodes.filterIsInstance<Return>().filter(::inLanguage).forEach { statement ->
+                            val function = generateSequence(statement.astParent) { it.astParent }
+                                .filterIsInstance<Function>().firstOrNull()
+                            if (function?.id?.toString() in flaskHandlerIds) {
+                                statement.returnValue?.let { add(it, spec, 100) }
+                            }
+                        }
+                    }
                 }
                 TaintKind.SANITIZER -> {
-                    result.calls.forEach { call ->
+                    result.calls.filter(::inLanguage).forEach { call ->
                         add(call, spec, matchCallScore(call, spec))
                     }
                 }
@@ -137,7 +204,37 @@ class TaintAnalyzer(private val result: TranslationResult) {
         val codeName = call.code?.substringBefore('(')?.trim().orEmpty()
         if (codeName.count { it == '.' } >= 1 && spec.fqn.endsWith(".$codeName")) return 80
         if (actual.count { it == '.' } >= 1 && spec.fqn.endsWith(".$actual")) return 70
+        if (spec.language == io.github.blindhacker99.codereason.catalog.LanguageProfile.PYTHON &&
+            spec.kind == TaintKind.SOURCE &&
+            spec.fqn.substringAfterLast('.') in setOf("get", "getlist", "keys")) {
+            val expectedReceiver = when {
+                spec.fqn.startsWith("flask.request.") -> spec.fqn.removePrefix("flask.")
+                spec.fqn.startsWith("django.http.request.HttpRequest.") ->
+                    "request." + spec.fqn.removePrefix("django.http.request.HttpRequest.")
+                else -> null
+            }
+            return if (expectedReceiver != null && codeName.endsWith(expectedReceiver)) 60 else 0
+        }
         return if (call.name.localName == spec.fqn.substringAfterLast('.')) 10 else 0
+    }
+
+    private fun crossesDistinctConstantMapKeys(path: List<Node>): Boolean {
+        val subscript = Regex("""^([A-Za-z_]\w*)\[['"]([^'"]+)['"]\]$""")
+        for (index in path.indices) {
+            val first = subscript.matchEntire(path[index].code?.trim().orEmpty()) ?: continue
+            for (next in index + 1 until path.size) {
+                val code = path[next].code?.trim().orEmpty()
+                val second = subscript.matchEntire(code)
+                if (second != null) {
+                    if (first.groupValues[1] == second.groupValues[1] &&
+                        first.groupValues[2] != second.groupValues[2]) return true
+                    break
+                }
+                // Only suppress a direct imprecise container hop, not an explicit copy or transform.
+                if (code != first.groupValues[1]) break
+            }
+        }
+        return false
     }
 
     private fun extractHitSinks(

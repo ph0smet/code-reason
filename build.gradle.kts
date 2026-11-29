@@ -74,8 +74,26 @@ val jepLibraryPath = providers.gradleProperty("jepLibraryPath")
 tasks.test {
     useJUnitPlatform()
     exclude("**/LabeledBenchmarkTest.class")
+    exclude("**/OwaspRepositoryBenchmarkTest.class")
     maxHeapSize = "4g"
     jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+}
+
+tasks.register<Test>("owaspBenchmark") {
+    description = "Measure pinned OWASP Java and Python repository cases"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    include("**/OwaspRepositoryBenchmarkTest.class")
+    maxHeapSize = "4g"
+    jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+    systemProperty("owaspBenchmark.root", providers.gradleProperty("owaspBenchmarkRoot")
+        .orElse(layout.buildDirectory.dir("owasp-benchmarks").map { it.asFile.absolutePath }).get())
+    systemProperty("owaspBenchmark.perLabel", providers.gradleProperty("owaspBenchmarkPerLabel").orElse("5").get())
+    systemProperty("owaspBenchmark.output", providers.gradleProperty("owaspBenchmarkOutput")
+        .orElse(layout.buildDirectory.file("reports/owasp-benchmark/results.json").map { it.asFile.absolutePath }).get())
+    outputs.upToDateWhen { false }
 }
 
 tasks.register<Test>("benchmark") {

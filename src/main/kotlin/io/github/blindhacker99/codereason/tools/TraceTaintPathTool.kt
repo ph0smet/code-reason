@@ -148,6 +148,8 @@ internal fun traceAndBuildChain(
             stoppedAt = diagnostics.stoppedAt,
             truncated = diagnostics.truncated,
             sanitizationEvaluated = false,
+            coverageStatus = if (incomplete) "incomplete_frontier" else "no_path_in_current_graph",
+            limitations = listOf("SANITIZATION_NOT_EVALUATED", "REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE"),
         )
     }
 
@@ -169,8 +171,10 @@ internal fun traceAndBuildChain(
         pathNodes = pathNodes,
     )
 
-    return chainBuilder.buildChain(rawFinding, catalogFinding = false).copy(
+    val chain = chainBuilder.buildChain(rawFinding, catalogFinding = false)
+    return chain.copy(
         sanitizationEvaluated = false,
+        limitations = chain.limitations + "SANITIZATION_NOT_EVALUATED",
         reasoning = ReasoningInfo(
             queryTreeSummary = "A data-flow path was found in the current graph. Sanitization was not evaluated for this trace query.",
             assumptions = listOf("Interprocedural analysis depends on the CPG's data-flow model."),

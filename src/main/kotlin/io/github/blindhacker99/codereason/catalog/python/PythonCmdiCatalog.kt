@@ -13,6 +13,11 @@ object PythonCmdiCatalog : SourceSinkCatalog {
         listOf(
             TaintSpec(CMDI, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
             TaintSpec(CMDI, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
+            TaintSpec(CMDI, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),
+            TaintSpec(CMDI, PYTHON, "flask.request.headers.getlist", SOURCE, "Flask request headers"),
+            TaintSpec(CMDI, PYTHON, "flask.request.cookies.get", SOURCE, "Flask request cookie"),
+            TaintSpec(CMDI, PYTHON, "flask.request.form.getlist", SOURCE, "Flask form values"),
+            TaintSpec(CMDI, PYTHON, "flask.request.form.keys", SOURCE, "Flask form field names"),
             TaintSpec(CMDI, PYTHON, "django.http.request.HttpRequest.GET.get", SOURCE, "Django GET parameter"),
             TaintSpec(CMDI, PYTHON, "django.http.request.HttpRequest.POST.get", SOURCE, "Django POST parameter"),
         )
