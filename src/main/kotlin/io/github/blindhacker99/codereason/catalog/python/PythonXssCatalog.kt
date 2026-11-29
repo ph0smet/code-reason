@@ -13,6 +13,11 @@ object PythonXssCatalog : SourceSinkCatalog {
         listOf(
             TaintSpec(XSS, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
             TaintSpec(XSS, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
+            TaintSpec(XSS, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),
+            TaintSpec(XSS, PYTHON, "flask.request.headers.getlist", SOURCE, "Flask request headers"),
+            TaintSpec(XSS, PYTHON, "flask.request.cookies.get", SOURCE, "Flask request cookie"),
+            TaintSpec(XSS, PYTHON, "flask.request.form.getlist", SOURCE, "Flask form values"),
+            TaintSpec(XSS, PYTHON, "flask.request.form.keys", SOURCE, "Flask form field names"),
             TaintSpec(XSS, PYTHON, "django.http.request.HttpRequest.GET.get", SOURCE, "Django GET parameter"),
             TaintSpec(XSS, PYTHON, "django.http.request.HttpRequest.POST.get", SOURCE, "Django POST parameter"),
         )
@@ -22,6 +27,7 @@ object PythonXssCatalog : SourceSinkCatalog {
             TaintSpec(XSS, PYTHON, "flask.render_template_string", SINK, "Flask render_template_string (unsafe)"),
             TaintSpec(XSS, PYTHON, "markupsafe.Markup", SINK, "MarkupSafe Markup (marks as safe)"),
             TaintSpec(XSS, PYTHON, "django.utils.safestring.mark_safe", SINK, "Django mark_safe"),
+            TaintSpec(XSS, PYTHON, "flask.response.return", SINK, "Raw Flask handler response"),
         )
 
     override val sanitizers =

@@ -41,6 +41,7 @@ fun Server.addAnalyzeProjectTool() {
         globalAnalysisResult = null
         globalTranslationContext = null
         globalEntryPointOverrides = emptyList()
+        lastScanFindings = emptyList()
 
         val analysis = analyzeProjectSources(sourceFiles.map(::File), topLevel)
         val ctx = analysis.context
@@ -58,6 +59,13 @@ fun Server.addAnalyzeProjectTool() {
         globalTranslationContext = ctx
         globalEntryPointOverrides = overrides
 
+        val translationUnits = result.components.flatMap { it.translationUnits }
+        val representedFiles = translationUnits.mapNotNull { it.location?.artifactLocation?.fileName }
+            .map { File(it).canonicalPath }.toSet()
+        val missingGraph = sourceFiles.filter { File(it).canonicalPath !in representedFiles }
+        val unresolved = result.calls.count { it.invokes.isEmpty() }
+        val inferredOnly = result.calls.count { it.invokes.isNotEmpty() && it.invokes.all { target -> target.isInferred } }
+
         val analysisResult =
             AnalyzeProjectResult(
                 status = "ok",
@@ -65,6 +73,14 @@ fun Server.addAnalyzeProjectTool() {
                 totalNodes = result.nodes.size,
                 functions = result.functions.size,
                 calls = result.calls.size,
+                translationUnits = translationUnits.size,
+                sourceFilesWithoutGraph = missingGraph.take(20),
+                sourceFilesWithoutGraphTruncated = missingGraph.size > 20,
+                unresolvedCalls = unresolved,
+                inferredOnlyCalls = inferredOnly,
+                coverageStatus = if (missingGraph.isNotEmpty() || unresolved > 0 || inferredOnly > 0)
+                    "partial_graph" else "graph_built_with_known_limits",
+                limitations = listOf("REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE", "LIBRARY_SUMMARIES_PARTIAL"),
             )
 
         CallToolResult(

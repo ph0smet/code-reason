@@ -11,6 +11,19 @@ data class EvidenceStep(
     val file: String?,
     val line: Int?,
     val explanation: String,
+    /** The observed CPG edge from this step to the next; null on the final step. */
+    val edgeToNext: DfgEdgeEvidence? = null,
+)
+
+@Serializable
+data class DfgEdgeEvidence(
+    val observed: Boolean,
+    val provenance: String,
+    val edgeType: String?,
+    val granularity: String?,
+    val contextSensitive: Boolean,
+    val functionSummary: Boolean,
+    val inferredEndpoint: Boolean,
 )
 
 @Serializable
@@ -43,4 +56,8 @@ data class EvidenceChain(
     val stoppedAt: List<AnalysisGap> = emptyList(),
     val truncated: Boolean = false,
     val sanitizationEvaluated: Boolean = true,
+    /** Unresolved or inferred calls visible on the path; not a claim of complete coverage. */
+    val analysisGaps: List<AnalysisGap> = emptyList(),
+    val coverageStatus: String = "partial",
+    val limitations: List<String> = emptyList(),
 )

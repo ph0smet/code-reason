@@ -47,10 +47,24 @@ jobs:
       - name: Labeled benchmark
         run: ./gradlew benchmark --no-daemon
 
+      - name: Fetch pinned OWASP benchmarks
+        run: bash scripts/fetch-owasp-benchmarks.sh
+
+      - name: OWASP repository benchmark
+        run: ./gradlew owaspBenchmark --no-daemon
+
       - name: Upload benchmark report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: code-reason-benchmark
           path: build/reports/benchmark/results.*
+          if-no-files-found: warn
+
+      - name: Upload OWASP repository benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reason-owasp-benchmark
+          path: build/reports/owasp-benchmark/results.*
           if-no-files-found: warn

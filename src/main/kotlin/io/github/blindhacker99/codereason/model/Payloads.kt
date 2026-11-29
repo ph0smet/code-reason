@@ -43,4 +43,11 @@ data class AnalyzeProjectResult(
     val totalNodes: Int,
     val functions: Int,
     val calls: Int,
+    val translationUnits: Int = 0,
+    val sourceFilesWithoutGraph: List<String> = emptyList(),
+    val sourceFilesWithoutGraphTruncated: Boolean = false,
+    val unresolvedCalls: Int = 0,
+    val inferredOnlyCalls: Int = 0,
+    val coverageStatus: String = "partial",
+    val limitations: List<String> = emptyList(),
 )

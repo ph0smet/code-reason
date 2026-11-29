@@ -110,7 +110,9 @@ Integration tests run the full pipeline against small Java and Python fixtures.
 
 Framework handler detection and exact project overrides are described in [docs/entrypoints.md](docs/entrypoints.md).
 
-For reproducible Java and Python correctness and latency measurements, run the labeled benchmark described in [docs/benchmark.md](docs/benchmark.md). CI publishes its JSON and Markdown report as an artifact. The initial corpus exposed a Java miss and a Python false positive; fixes are covered by regression tests. Catalog scan findings should still be verified with the graph query tools.
+For Java and Python correctness and latency measurements, run the curated [labeled benchmark](docs/benchmark.md) and the independent, revision-pinned [OWASP repository benchmark](docs/owasp-benchmark.md). CI publishes both reports. Catalog scan findings should still be verified with the graph query tools.
+
+`reason_scan_injections` returns at most 50 findings by default. Use `limit` (1-100) and `nextCursor` to page through results. Finding IDs remain stable across repeated analysis of the same checkout when source and sink coordinates and code are unchanged. The first page includes catalog match locations and unresolved or inferred call examples. `reason_trace_taint_path` includes a CPG edge record for each path step, with function-summary and inferred-node markers; its coverage and limitation fields distinguish observed graph evidence from unsupported behavior. Node IDs remain valid only for the current analysis. See [scan coverage and evidence](docs/scan-evidence.md) for the response fields and statuses.
 
 ## Claude Code setup
 

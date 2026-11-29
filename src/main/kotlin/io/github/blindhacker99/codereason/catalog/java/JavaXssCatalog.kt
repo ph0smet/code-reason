@@ -15,6 +15,7 @@ object JavaXssCatalog : SourceSinkCatalog {
             TaintSpec(XSS, JAVA, "javax.servlet.http.HttpServletRequest.getQueryString", SOURCE, "Raw query string"),
             TaintSpec(XSS, JAVA, "javax.servlet.http.HttpServletRequest.getHeader", SOURCE, "HTTP request header"),
             TaintSpec(XSS, JAVA, "javax.servlet.http.HttpServletRequest.getPathInfo", SOURCE, "URL path info"),
+            TaintSpec(XSS, JAVA, "javax.servlet.http.HttpServletRequest.getParameterMap", SOURCE, "Servlet parameter map"),
         )
 
     override val sinks =

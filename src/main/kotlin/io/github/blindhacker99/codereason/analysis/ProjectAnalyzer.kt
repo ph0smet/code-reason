@@ -20,6 +20,7 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File): ProjectAnaly
             .optionalLanguage("de.fraunhofer.aisec.cpg.frontends.python.PythonLanguage")
             .topLevel(topLevel)
             .sourceLocations(sourceFiles)
+            .useParallelFrontends(false)
             .defaultPasses()
             .registerPass<ControlDependenceGraphPass>()
             .registerPass<ProgramDependenceGraphPass>()
