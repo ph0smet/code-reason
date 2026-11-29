@@ -93,5 +93,5 @@ fun addJavaLocalListSummaries(result: TranslationResult): JavaListSummaryStats {
     return JavaListSummaryStats(edgesAdded, unsupported)
 }
 
-private fun nearestBlock(node: Node): Block? =
+internal fun nearestBlock(node: Node): Block? =
     generateSequence(node.astParent) { it.astParent }.filterIsInstance<Block>().firstOrNull()

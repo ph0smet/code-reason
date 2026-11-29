@@ -31,6 +31,9 @@ data class RawFinding(
 )
 
 class TaintAnalyzer(private val result: TranslationResult) {
+    private val constantBranchFilter = ConstantBranchFilter(result)
+    var infeasibleConstantBranchPathsSuppressed: Int = 0
+        private set
     private val springHandlerIds by lazy {
         EntryPointFinder(result).findEntryPoints("http")
             .filter { it.framework == "spring" }
@@ -112,6 +115,10 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
                 for ((sink, pathNodes) in hitSinks) {
                     if (crossesDistinctConstantMapKeys(pathNodes)) continue
+                    if (constantBranchFilter.isInfeasible(pathNodes)) {
+                        infeasibleConstantBranchPathsSuppressed++
+                        continue
+                    }
                     if (sink.spec.fqn == "flask.response.return" && flowsThroughFlaskHeaders(pathNodes)) continue
                     val sanitized = checkSanitization(pathNodes, catalog)
                     val candidate = RawFinding(

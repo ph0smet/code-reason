@@ -87,6 +87,10 @@ fun Server.addAnalyzeProjectTool() {
                 javaListSummaryUnsupportedOperations = analysis.javaListSummaryStats.unsupportedOperations,
                 pythonConfigParserSummaryEdges = analysis.pythonConfigParserSummaryStats.edgesAdded,
                 pythonConfigParserSummaryUnsupportedOperations = analysis.pythonConfigParserSummaryStats.unsupportedOperations,
+                pythonForEachSummaryEdges = analysis.pythonForEachSummaryStats.edgesAdded,
+                pythonForEachSummaryLoopsSkippedByBudget = analysis.pythonForEachSummaryStats.loopsSkippedByBudget,
+                javaMapSummaryEdges = analysis.javaMapSummaryStats.edgesAdded,
+                javaMapSummaryUnsupportedOperations = analysis.javaMapSummaryStats.unsupportedOperations,
             )
 
         CallToolResult(

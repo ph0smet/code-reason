@@ -34,6 +34,7 @@ data class ScanSummary(
     val byVulnClass: Map<String, Int>,
     val returnedFindings: Int = totalFindings,
     val status: String = "observed_findings",
+    val infeasibleConstantBranchPathsSuppressed: Int = 0,
 )
 
 @Serializable

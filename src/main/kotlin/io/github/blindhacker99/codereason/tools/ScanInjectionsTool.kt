@@ -117,6 +117,7 @@ fun Server.addScanInjectionsTool() {
                 byVulnClass = byVulnClass,
                 returnedFindings = page.size,
                 status = if (ordered.isEmpty()) "no_path_observed" else "findings_observed",
+                infeasibleConstantBranchPathsSuppressed = analyzer.infeasibleConstantBranchPathsSuppressed,
             ),
             findings = page,
             coverage = coverage,

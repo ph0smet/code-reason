@@ -191,4 +191,53 @@ class TaintCatalogPrecisionIntegrationTest {
             analysis.context.executedFrontends.forEach { it.cleanup() }
         }
     }
+
+    @Test
+    fun `constant branch filter removes infeasible arms but keeps unknown conditions`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ConstantBranchCases.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val analyzer = TaintAnalyzer(analysis.result)
+            val findings = analyzer.analyzeCatalog(JavaCmdiCatalog)
+            assertEquals(listOf(26, 33, 41), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct().sorted())
+            assertTrue(analyzer.infeasibleConstantBranchPathsSuppressed >= 2)
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `Python foreach summary carries an element into the body but stops after overwrite`() {
+        val file = File("src/test/resources/fixtures/python/foreach_summary.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.pythonForEachSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(PythonCmdiCatalog)
+            assertEquals(listOf(10), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            val chain = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(chain.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:python-foreach-element" in it.edgeToNext.labels })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `Java local map summary preserves literal keys`() {
+        val file = File("src/test/resources/fixtures/java/catalog/MapKeySummary.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaMapSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaSqliCatalog)
+            assertEquals(listOf(15), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            val chain = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(chain.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:java-local-map-key" in it.edgeToNext.labels })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
 }

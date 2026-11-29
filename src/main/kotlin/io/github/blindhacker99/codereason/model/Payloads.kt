@@ -56,4 +56,8 @@ data class AnalyzeProjectResult(
     val javaListSummaryUnsupportedOperations: Int = 0,
     val pythonConfigParserSummaryEdges: Int = 0,
     val pythonConfigParserSummaryUnsupportedOperations: Int = 0,
+    val pythonForEachSummaryEdges: Int = 0,
+    val pythonForEachSummaryLoopsSkippedByBudget: Int = 0,
+    val javaMapSummaryEdges: Int = 0,
+    val javaMapSummaryUnsupportedOperations: Int = 0,
 )

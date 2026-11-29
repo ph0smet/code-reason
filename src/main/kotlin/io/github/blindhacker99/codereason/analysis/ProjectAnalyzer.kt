@@ -15,6 +15,8 @@ data class ProjectAnalysis(
     val pythonListSummaryStats: PythonListSummaryStats,
     val javaListSummaryStats: JavaListSummaryStats,
     val pythonConfigParserSummaryStats: PythonConfigParserSummaryStats,
+    val pythonForEachSummaryStats: PythonForEachSummaryStats,
+    val javaMapSummaryStats: JavaMapSummaryStats,
 )
 
 /** Shared production analysis configuration, also used by the labeled benchmark. */
@@ -41,5 +43,8 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File): ProjectAnaly
     val summaryStats = addPythonListAppendSummaries(result)
     val javaSummaryStats = addJavaLocalListSummaries(result)
     val configSummaryStats = addPythonConfigParserSummaries(result)
-    return ProjectAnalysis(context, result, summaryStats, javaSummaryStats, configSummaryStats)
+    val forEachSummaryStats = addPythonForEachSummaries(result)
+    val mapSummaryStats = addJavaLocalMapSummaries(result)
+    return ProjectAnalysis(context, result, summaryStats, javaSummaryStats, configSummaryStats,
+        forEachSummaryStats, mapSummaryStats)
 }
