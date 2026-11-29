@@ -27,6 +27,11 @@ data class RawFinding(
 )
 
 class TaintAnalyzer(private val result: TranslationResult) {
+    private val springHandlerIds by lazy {
+        EntryPointFinder(result).findEntryPoints("http")
+            .filter { it.framework == "spring" }
+            .map { it.functionId }.toSet()
+    }
 
     fun analyzeCatalog(catalog: SourceSinkCatalog): List<RawFinding> {
         val sourceNodes = findMatchingNodes(catalog.sources)
@@ -36,11 +41,10 @@ class TaintAnalyzer(private val result: TranslationResult) {
             return emptyList()
         }
 
-        val findings = mutableListOf<RawFinding>()
+        val findings = linkedMapOf<Pair<Node, Node>, RawFinding>()
+        val sinkNodeSet = sinkNodes.map { it.node }.toSet()
 
         for (source in sourceNodes) {
-            val sinkNodeSet = sinkNodes.map { it.node }.toSet()
-
             val queryResult = dataFlow(
                 startNode = source.node,
                 direction = Forward(GraphToFollow.DFG),
@@ -53,93 +57,87 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
                 for ((sink, pathNodes) in hitSinks) {
                     val sanitized = checkSanitization(pathNodes, catalog)
-                    findings.add(
-                        RawFinding(
-                            source = source,
-                            sink = sink,
-                            queryTree = queryResult,
-                            sanitized = sanitized,
-                            catalog = catalog,
-                            pathNodes = pathNodes,
-                        )
+                    val candidate = RawFinding(
+                        source = source,
+                        sink = sink,
+                        queryTree = queryResult,
+                        sanitized = sanitized,
+                        catalog = catalog,
+                        pathNodes = pathNodes,
                     )
+                    val key = source.node to sink.node
+                    val previous = findings[key]
+                    // Preserve an unsanitized path if both sanitized and unsanitized paths reach the sink.
+                    if (previous == null ||
+                        (previous.sanitized && !candidate.sanitized) ||
+                        (previous.sanitized == candidate.sanitized && candidate.pathNodes.size < previous.pathNodes.size)) {
+                        findings[key] = candidate
+                    }
                 }
             }
         }
 
-        return findings
+        return findings.values.toList()
     }
 
     private fun findMatchingNodes(specs: List<TaintSpec>): List<MatchedNode> {
-        val matched = mutableListOf<MatchedNode>()
+        val matched = linkedMapOf<Node, Pair<Int, MatchedNode>>()
+
+        fun add(node: Node, spec: TaintSpec, score: Int) {
+            if (score <= 0) return
+            val previous = matched[node]
+            if (previous == null || score > previous.first) matched[node] = score to MatchedNode(node, spec)
+        }
 
         for (spec in specs) {
             when (spec.kind) {
                 TaintKind.SOURCE -> {
-                    // Match calls that look like source functions
-                    val matchingCalls = result.calls.filter { call ->
-                        matchesSpec(call, spec)
+                    result.calls.forEach { call ->
+                        add(call, spec, matchCallScore(call, spec))
                     }
-                    matched.addAll(matchingCalls.map { MatchedNode(it, spec) })
-
-                    // Also match function parameters with matching types/annotations
-                    val matchingParams = result.functions.flatMap { func ->
-                        func.parameters.filter { param ->
-                            matchesParamSpec(param, func, spec)
+                    result.functions.forEach { func ->
+                        func.parameters.forEach { param ->
+                            if (matchesParamSpec(param, func, spec)) add(param, spec, 100)
                         }
                     }
-                    matched.addAll(matchingParams.map { MatchedNode(it, spec) })
                 }
                 TaintKind.SINK -> {
-                    val matchingCalls = result.calls.filter { call ->
-                        matchesSpec(call, spec)
+                    result.calls.forEach { call ->
+                        val node = if (spec.paramIndex != null) call.arguments.getOrNull(spec.paramIndex) else call
+                        if (node != null) add(node, spec, matchCallScore(call, spec))
                     }
-                    matched.addAll(matchingCalls.map { MatchedNode(it, spec) })
                 }
                 TaintKind.SANITIZER -> {
-                    val matchingCalls = result.calls.filter { call ->
-                        matchesSpec(call, spec)
+                    result.calls.forEach { call ->
+                        add(call, spec, matchCallScore(call, spec))
                     }
-                    matched.addAll(matchingCalls.map { MatchedNode(it, spec) })
                 }
             }
         }
 
-        return matched
+        return matched.values.map { it.second }
     }
 
     private fun matchesSpec(call: Call, spec: TaintSpec): Boolean {
-        val callName = call.name.toString()
-        val localName = call.name.localName
-
-        // Match by fully qualified name
-        if (callName.endsWith(spec.fqn) || callName == spec.fqn) {
-            return true
-        }
-
-        // Match by local name (last segment of FQN)
-        val specLocalName = spec.fqn.substringAfterLast(".")
-        if (localName == specLocalName) {
-            // Check if any invoked function matches more closely
-            val invokedMatch = call.invokes.any { invoked ->
-                invoked.name.toString().endsWith(spec.fqn) ||
-                    invoked.name.toString() == spec.fqn
-            }
-            if (invokedMatch) return true
-
-            // Also accept local name match if we can't resolve further
-            // (common when analyzing code without full classpath)
-            return true
-        }
-
-        return false
+        return matchCallScore(call, spec) > 0
     }
 
     private fun matchesParamSpec(param: Parameter, func: Function, spec: TaintSpec): Boolean {
-        // Check if parameter type matches the source spec
-        val typeName = param.type.name.toString()
-        val specClass = spec.fqn.substringBeforeLast(".")
-        return typeName.endsWith(specClass) || typeName == specClass
+        if (spec.fqn != "org.springframework.web.bind.annotation.RequestParam") return false
+        if (func.id.toString() !in springHandlerIds) return false
+        return param.annotations.any { it.name.localName == "RequestParam" } ||
+            Regex("^\\s*@(?:[\\w.]+\\.)?RequestParam\\b").containsMatchIn(param.code.orEmpty())
+    }
+
+    private fun matchCallScore(call: Call, spec: TaintSpec): Int {
+        // Prefer resolved names and receiver-qualified source text over a local-name fallback.
+        val actual = call.name.toString()
+        if (actual == spec.fqn || actual.endsWith(".${spec.fqn}")) return 100
+        if (call.invokes.any { it.name.toString() == spec.fqn || it.name.toString().endsWith(".${spec.fqn}") }) return 95
+        val codeName = call.code?.substringBefore('(')?.trim().orEmpty()
+        if (codeName.count { it == '.' } >= 1 && spec.fqn.endsWith(".$codeName")) return 80
+        if (actual.count { it == '.' } >= 1 && spec.fqn.endsWith(".$actual")) return 70
+        return if (call.name.localName == spec.fqn.substringAfterLast('.')) 10 else 0
     }
 
     private fun extractHitSinks(

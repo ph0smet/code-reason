@@ -14,6 +14,7 @@ object JavaCmdiCatalog : SourceSinkCatalog {
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getParameter", SOURCE, "Servlet request parameter"),
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getQueryString", SOURCE, "Raw query string"),
             TaintSpec(CMDI, JAVA, "javax.servlet.http.HttpServletRequest.getHeader", SOURCE, "HTTP request header"),
+            TaintSpec(CMDI, JAVA, "org.springframework.web.bind.annotation.RequestParam", SOURCE, "Spring request parameter"),
         )
 
     override val sinks =

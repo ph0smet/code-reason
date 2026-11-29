@@ -110,7 +110,7 @@ Integration tests run the full pipeline against small Java and Python fixtures.
 
 Framework handler detection and exact project overrides are described in [docs/entrypoints.md](docs/entrypoints.md).
 
-For reproducible Java and Python correctness and latency measurements, run the labeled benchmark described in [docs/benchmark.md](docs/benchmark.md). CI publishes its JSON and Markdown report as an artifact. The current corpus exposes both a Java miss and a Python false positive, so catalog scan findings should be verified with the graph query tools.
+For reproducible Java and Python correctness and latency measurements, run the labeled benchmark described in [docs/benchmark.md](docs/benchmark.md). CI publishes its JSON and Markdown report as an artifact. The initial corpus exposed a Java miss and a Python false positive; fixes are covered by regression tests. Catalog scan findings should still be verified with the graph query tools.
 
 ## Claude Code setup
 
