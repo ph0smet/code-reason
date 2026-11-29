@@ -12,6 +12,7 @@ object PythonXssCatalog : SourceSinkCatalog {
     override val sources =
         listOf(
             TaintSpec(XSS, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
+            TaintSpec(XSS, PYTHON, "flask.request.args.getlist", SOURCE, "Flask query parameter values"),
             TaintSpec(XSS, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
             TaintSpec(XSS, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),
             TaintSpec(XSS, PYTHON, "flask.request.headers.getlist", SOURCE, "Flask request headers"),

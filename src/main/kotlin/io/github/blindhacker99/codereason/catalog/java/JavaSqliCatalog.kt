@@ -14,6 +14,8 @@ object JavaSqliCatalog : SourceSinkCatalog {
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getParameter", SOURCE, "Servlet request parameter"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getQueryString", SOURCE, "Raw query string"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getHeader", SOURCE, "HTTP request header"),
+            TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getHeaders", SOURCE, "HTTP request header values"),
+            TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getParameterNames", SOURCE, "Servlet parameter names"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getCookies", SOURCE, "HTTP cookies"),
             TaintSpec(SQLI, JAVA, "javax.servlet.http.HttpServletRequest.getPathInfo", SOURCE, "URL path info"),
         )

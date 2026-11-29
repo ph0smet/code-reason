@@ -81,6 +81,12 @@ fun Server.addAnalyzeProjectTool() {
                 coverageStatus = if (missingGraph.isNotEmpty() || unresolved > 0 || inferredOnly > 0)
                     "partial_graph" else "graph_built_with_known_limits",
                 limitations = listOf("REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE", "LIBRARY_SUMMARIES_PARTIAL"),
+                pythonListSummaryEdges = analysis.pythonListSummaryStats.edgesAdded,
+                pythonListSummaryCallsSkippedByBudget = analysis.pythonListSummaryStats.callsSkippedByBudget,
+                javaListSummaryEdges = analysis.javaListSummaryStats.edgesAdded,
+                javaListSummaryUnsupportedOperations = analysis.javaListSummaryStats.unsupportedOperations,
+                pythonConfigParserSummaryEdges = analysis.pythonConfigParserSummaryStats.edgesAdded,
+                pythonConfigParserSummaryUnsupportedOperations = analysis.pythonConfigParserSummaryStats.unsupportedOperations,
             )
 
         CallToolResult(

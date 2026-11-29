@@ -50,4 +50,10 @@ data class AnalyzeProjectResult(
     val inferredOnlyCalls: Int = 0,
     val coverageStatus: String = "partial",
     val limitations: List<String> = emptyList(),
+    val pythonListSummaryEdges: Int = 0,
+    val pythonListSummaryCallsSkippedByBudget: Int = 0,
+    val javaListSummaryEdges: Int = 0,
+    val javaListSummaryUnsupportedOperations: Int = 0,
+    val pythonConfigParserSummaryEdges: Int = 0,
+    val pythonConfigParserSummaryUnsupportedOperations: Int = 0,
 )

@@ -9,7 +9,13 @@ import de.fraunhofer.aisec.cpg.passes.ControlDependenceGraphPass
 import de.fraunhofer.aisec.cpg.passes.ProgramDependenceGraphPass
 import java.io.File
 
-data class ProjectAnalysis(val context: TranslationContext, val result: TranslationResult)
+data class ProjectAnalysis(
+    val context: TranslationContext,
+    val result: TranslationResult,
+    val pythonListSummaryStats: PythonListSummaryStats,
+    val javaListSummaryStats: JavaListSummaryStats,
+    val pythonConfigParserSummaryStats: PythonConfigParserSummaryStats,
+)
 
 /** Shared production analysis configuration, also used by the labeled benchmark. */
 fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File): ProjectAnalysis {
@@ -32,5 +38,8 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File): ProjectAnaly
 
     val context = TranslationContext(config)
     val result = TranslationManager.builder().config(config).build().analyze(context).get()
-    return ProjectAnalysis(context, result)
+    val summaryStats = addPythonListAppendSummaries(result)
+    val javaSummaryStats = addJavaLocalListSummaries(result)
+    val configSummaryStats = addPythonConfigParserSummaries(result)
+    return ProjectAnalysis(context, result, summaryStats, javaSummaryStats, configSummaryStats)
 }

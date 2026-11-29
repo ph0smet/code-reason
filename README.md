@@ -90,7 +90,7 @@ The marquee value is the **navigation** and **data flow** primitives; the agent 
 - JDK 21
 - JEP 4.3.1 for Python analysis and the Python integration tests; see [benchmark setup](docs/benchmark.md#run-locally)
 
-The build pulls CPG artifacts from Maven Central and Sonatype Central Snapshots (the latter for `main-SNAPSHOT` until CPG 11.x lands as a stable release on Central). No sibling checkouts required.
+The build pulls the pinned Fraunhofer CPG 11.0.5 release from Maven Central. No sibling checkouts are required.
 
 ## Build
 
@@ -152,7 +152,7 @@ Additional CPG frontends (C/C++, Go, TypeScript, JVM, LLVM, Ruby) can be enabled
 
 ## Status
 
-code-reason is v0.1.0: early, research-grade. CI runs on every push and pull request. The build is currently pinned to CPG `main-SNAPSHOT`; this will move to a stable `11.x` release once Fraunhofer publishes one to Maven Central.
+code-reason is v0.1.0: early, research-grade. CI runs on every push and pull request. The build pins CPG `11.0.5`; benchmark reports record the resolved CPG jar and SHA-256.
 
 ## License
 

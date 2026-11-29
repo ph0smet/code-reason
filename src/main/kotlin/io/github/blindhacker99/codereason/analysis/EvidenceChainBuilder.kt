@@ -32,6 +32,7 @@ class EvidenceChainBuilder {
                         observed = edge != null,
                         provenance = when {
                             edge == null -> "missing_in_current_graph"
+                            edge.labels.any { it.startsWith("code-reason:") } -> "code_reason_summary"
                             edge.functionSummary -> "cpg_function_summary"
                             else -> "cpg_dataflow"
                         },
@@ -40,6 +41,7 @@ class EvidenceChainBuilder {
                         contextSensitive = edge is ContextSensitiveDataflow,
                         functionSummary = edge?.functionSummary == true,
                         inferredEndpoint = node.isInferred || it.isInferred,
+                        labels = edge?.labels?.sorted().orEmpty(),
                     )
                 },
             )
