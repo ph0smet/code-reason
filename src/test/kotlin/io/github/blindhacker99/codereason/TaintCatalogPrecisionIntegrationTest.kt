@@ -177,4 +177,18 @@ class TaintCatalogPrecisionIntegrationTest {
             analysis.context.executedFrontends.forEach { it.cleanup() }
         }
     }
+
+    @Test
+    fun `Runtime exec environment argument is modeled separately from command argument`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ServletCatalogVariants.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+            assertEquals(listOf(24), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            assertTrue(findings.all { it.sink.spec.paramIndex == 1 })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
 }

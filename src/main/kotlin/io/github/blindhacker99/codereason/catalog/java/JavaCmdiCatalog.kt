@@ -22,6 +22,7 @@ object JavaCmdiCatalog : SourceSinkCatalog {
     override val sinks =
         listOf(
             TaintSpec(CMDI, JAVA, "java.lang.Runtime.exec", SINK, "Runtime.exec command execution", paramIndex = 0),
+            TaintSpec(CMDI, JAVA, "java.lang.Runtime.exec", SINK, "Runtime.exec child environment", paramIndex = 1),
             TaintSpec(CMDI, JAVA, "java.lang.ProcessBuilder.<init>", SINK, "ProcessBuilder construction"),
             TaintSpec(CMDI, JAVA, "java.lang.ProcessBuilder.command", SINK, "ProcessBuilder command"),
         )

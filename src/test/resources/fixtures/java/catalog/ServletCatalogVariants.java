@@ -17,4 +17,10 @@ public class ServletCatalogVariants extends HttpServlet {
         String safe = org.owasp.esapi.ESAPI.encoder().encodeForHTML(name);
         response.getWriter().printf("Name: %s", safe);
     }
+
+    public void doPut(HttpServletRequest request, HttpServletResponse response) throws Exception {
+        String value = request.getParameter("path");
+        String[] environment = {"PATH=" + value};
+        Runtime.getRuntime().exec(new String[]{"tool"}, environment);
+    }
 }
