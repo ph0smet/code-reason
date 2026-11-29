@@ -1,5 +1,6 @@
 package io.github.blindhacker99.codereason.tools
 
+import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
 import de.fraunhofer.aisec.cpg.passes.Description
@@ -9,6 +10,7 @@ import io.github.blindhacker99.codereason.analysis.MatchedNode
 import io.github.blindhacker99.codereason.analysis.RawFinding
 import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.ConfidenceScorer
+import io.github.blindhacker99.codereason.analysis.InferredCallContext
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
 import io.github.blindhacker99.codereason.catalog.TaintKind
 import io.github.blindhacker99.codereason.catalog.TaintSpec
@@ -74,7 +76,7 @@ fun Server.addTraceTaintPathTool() {
             val sinkNode = result.nodes.find { it.id.toString() == finding.sink.nodeId }
                 ?: throw IllegalStateException("Sink node no longer found: ${finding.sink.nodeId}")
 
-            val chain = traceAndBuildChain(sourceNode, sinkNode, finding.vulnClass, chainBuilder)
+            val chain = traceAndBuildChain(sourceNode, sinkNode, finding.vulnClass, chainBuilder, result)
             CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
 
         } else {
@@ -102,7 +104,7 @@ fun Server.addTraceTaintPathTool() {
             if (sink.issue != null) return@addTool CallToolResult(
                 content = listOf(TextContent(Json.encodeToString(sink.issue)))
             )
-            val chain = traceAndBuildChain(source.node!!, sink.node!!, "custom", chainBuilder)
+            val chain = traceAndBuildChain(source.node!!, sink.node!!, "custom", chainBuilder, result)
             CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
         }
     }
@@ -113,8 +115,9 @@ internal fun traceAndBuildChain(
     sinkNode: Node,
     vulnClass: String,
     chainBuilder: EvidenceChainBuilder,
+    result: TranslationResult? = null,
 ): EvidenceChain {
-    val queryResult = dataFlow(
+    var queryResult = dataFlow(
         startNode = sourceNode,
         direction = Forward(GraphToFollow.DFG),
         type = May,
@@ -122,11 +125,34 @@ internal fun traceAndBuildChain(
         predicate = { it == sinkNode },
     )
 
-    val pathNodes = extractFirstPath(queryResult)
-    if (!queryResult.value || pathNodes == null) {
+    val context = result?.let(::InferredCallContext)
+    var pathNodes = extractFirstPath(queryResult)
+    var pathRejected = pathNodes != null && context?.crosses(pathNodes) == true
+    if (pathRejected) {
+        val sourceFile = sourceNode.location?.artifactLocation?.fileName
+        if (sourceFile != null && sinkNode.location?.artifactLocation?.fileName == sourceFile) {
+            val localResult = dataFlow(
+                startNode = sourceNode,
+                direction = Forward(GraphToFollow.DFG),
+                type = May,
+                scope = Interprocedural(),
+                earlyTermination = { candidate ->
+                    candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
+                },
+                predicate = { it == sinkNode },
+            )
+            val localPath = extractFirstPath(localResult)
+            if (localResult.value && localPath != null && context?.crosses(localPath) != true) {
+                queryResult = localResult
+                pathNodes = localPath
+                pathRejected = false
+            }
+        }
+    }
+    if (!queryResult.value || pathNodes == null || pathRejected) {
         // A missing path is not an edge. Diagnose the observed DFG frontier, but do not
         // claim that an unflagged graph proves the absence of a source-to-sink flow.
-        val diagnostics = traverseDataflow(sourceNode, "forward", 5_000)
+        val diagnostics = traverseDataflow(sourceNode, "forward", 5_000, result)
         val incomplete = queryResult.value || diagnostics.truncated || diagnostics.stoppedAt.isNotEmpty()
         return EvidenceChain(
             source = EvidenceChainBuilder.toLocationInfo(MatchedNode(sourceNode, customSpec(sourceNode))),
@@ -136,7 +162,9 @@ internal fun traceAndBuildChain(
             pathLength = 0,
             steps = emptyList(),
             reasoning = ReasoningInfo(
-                queryTreeSummary = if (queryResult.value) {
+                queryTreeSummary = if (pathRejected) {
+                    "The first CPG path returned through an inferred library body into an unrelated caller; no context-faithful evidence chain was found."
+                } else if (queryResult.value) {
                     "CPG reported reachability, but its path could not be extracted; no evidence chain is available."
                 } else {
                     "No source-to-sink path was found in the current data-flow graph. This does not prove the flow is impossible."
@@ -149,7 +177,8 @@ internal fun traceAndBuildChain(
             truncated = diagnostics.truncated,
             sanitizationEvaluated = false,
             coverageStatus = if (incomplete) "incomplete_frontier" else "no_path_in_current_graph",
-            limitations = listOf("SANITIZATION_NOT_EVALUATED", "REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE"),
+            limitations = listOf("SANITIZATION_NOT_EVALUATED", "REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE") +
+                if (pathRejected) listOf("INFERRED_CALL_CONTEXT_MISMATCH") else emptyList(),
         )
     }
 

@@ -5,6 +5,8 @@ import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import io.github.blindhacker99.codereason.analysis.TaintAnalyzer
 import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
+import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.tools.traceAndBuildChain
 import io.github.blindhacker99.codereason.catalog.java.JavaCmdiCatalog
 import io.github.blindhacker99.codereason.catalog.java.JavaSqliCatalog
 import io.github.blindhacker99.codereason.catalog.java.JavaXssCatalog
@@ -26,6 +28,39 @@ class TaintCatalogPrecisionIntegrationTest {
         val analysis = analyzeProjectSources(files, dir)
         return try { test(analysis.result) }
         finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
+    }
+
+    @Test
+    fun `agent DFG walk rejects unrelated inferred call return but keeps local flow`() {
+        val dir = File("src/test/resources/fixtures/java/catalog").canonicalFile
+        val files = listOf("InferredCallContextEarlier.java", "InferredCallContextLater.java")
+            .map { File(dir, it) }
+        val analysis = analyzeProjectSources(files, dir)
+        try {
+            val calls = analysis.result.calls
+            fun call(file: String, name: String) = calls.single { node ->
+                node.location?.artifactLocation?.fileName?.endsWith(file) == true &&
+                    node.name.localName == name
+            }
+            val source = call("InferredCallContextEarlier.java", "getQueryString")
+            val local = call("InferredCallContextEarlier.java", "decode")
+            val unrelated = call("InferredCallContextLater.java", "decode")
+            val raw = traverseDataflow(source, "forward", 5_000)
+            val contextual = traverseDataflow(source, "forward", 5_000, analysis.result)
+            assertTrue(local in contextual.reachable)
+            assertTrue(unrelated in raw.reachable)
+            assertFalse(unrelated in contextual.reachable)
+            assertTrue(contextual.inferredContextTransitionsSuppressed > 0)
+            assertTrue(contextual.stoppedAt.any { it.reason == "INFERRED_CALL_CONTEXT_MISMATCH" })
+            val localTrace = traceAndBuildChain(source, local, "custom", EvidenceChainBuilder(), analysis.result)
+            assertTrue(localTrace.reachable)
+            val unrelatedTrace = traceAndBuildChain(source, unrelated, "custom", EvidenceChainBuilder(), analysis.result)
+            assertFalse(unrelatedTrace.reachable)
+            assertEquals("incomplete", unrelatedTrace.status)
+            assertTrue("INFERRED_CALL_CONTEXT_MISMATCH" in unrelatedTrace.limitations)
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
     }
 
     @Test
