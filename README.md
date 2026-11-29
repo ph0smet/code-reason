@@ -79,7 +79,7 @@ code-reason exposes twelve MCP tools, grouped by purpose:
 | Catalog scan (convenience) | `reason_list_supported_checks` | Enumerate built-in vulnerability checks |
 | Catalog scan (convenience) | `reason_get_finding_detail` | Description + remediation for a scan finding |
 
-Data-flow queries accept a file and line or an exact node ID. If a line contains multiple CPG nodes, call `reason_resolve_location` and select the intended value or call argument. Node IDs are valid only for the current analysis. Query results report truncation and recognized unresolved call dead ends; an absent path means no path was found in the current graph, not that runtime flow is impossible.
+Data-flow queries accept a file and line, exact node ID, function parameter, or indexed call argument. Ambiguous selectors return structured candidate lists so an agent can choose the intended value. [Selector examples and limits](docs/dataflow-selectors.md) cover the syntax. Node IDs are valid only for the current analysis. Query results report truncation and recognized unresolved call dead ends; an absent path means no path was found in the current graph, not that runtime flow is impossible.
 
 Call-graph queries accept a function name, declaration location, or current-analysis function ID. `reason_slice_call_graph` traverses callers or callees up to a chosen depth and function budget. `reason_find_call_paths` starts from detected entrypoints by default, or from a chosen source function. Both return call-site evidence, observed unresolved calls, and explicit truncation. A call path shows possible invocation reachability; use the data-flow tools to ask whether a particular value flows along it.
 

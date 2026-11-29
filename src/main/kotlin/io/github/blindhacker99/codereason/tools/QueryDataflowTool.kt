@@ -12,6 +12,8 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class QueryDataflowPayload(
+    @Description("Precise value selector: nodeId or file+line, function parameter, or call argument. Prefer this over legacy fields.")
+    val selector: DataflowSelector? = null,
     @Description("File path (or suffix) of the starting node.")
     val file: String? = null,
     @Description("Line number of the starting node.")
@@ -53,14 +55,26 @@ fun Server.addQueryDataflowTool() {
             "Query data flow reachability from a given code location. Shows all nodes reachable " +
                 "via DFG edges in the specified direction. Use forward to see where data flows to " +
                 "(e.g., from a source). Use backward to see where data comes from (e.g., into a sink). " +
-                "Requires reason_analyze_project first. If a location is ambiguous, call reason_resolve_location and use a node ID. " +
+                "Use selector to choose a function parameter or indexed call argument directly. Ambiguous selectors return JSON candidates. " +
+                "Requires reason_analyze_project first. " +
                 "A finished traversal describes the current CPG graph, not proof that an unmodeled flow is impossible.",
     ) { payload ->
         val result = requireAnalysisResult()
         val maxNodes = payload.maxNodes ?: 50
         require(maxNodes in 1..10_000) { "maxNodes must be between 1 and 10000" }
         val directionStr = (payload.direction ?: "forward").lowercase()
-        val startNode = resolveDataflowNode(result, payload.file, payload.line, payload.nodeId)
+        require(payload.selector == null || (payload.file == null && payload.line == null && payload.nodeId == null)) {
+            "Use selector or legacy file/line/nodeId fields, not both"
+        }
+        val selection = resolveDataflowSelector(
+            result,
+            payload.selector ?: DataflowSelector(nodeId = payload.nodeId, file = payload.file, line = payload.line),
+            "start",
+        )
+        if (selection.issue != null) {
+            return@addTool CallToolResult(content = listOf(TextContent(Json.encodeToString(selection.issue))))
+        }
+        val startNode = selection.node!!
         val traversal = traverseDataflow(startNode, directionStr, maxNodes)
 
         val startInfo = nodeToInfo(startNode)
