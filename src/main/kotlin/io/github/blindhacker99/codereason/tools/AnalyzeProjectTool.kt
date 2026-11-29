@@ -91,6 +91,15 @@ fun Server.addAnalyzeProjectTool() {
                 pythonForEachSummaryLoopsSkippedByBudget = analysis.pythonForEachSummaryStats.loopsSkippedByBudget,
                 javaMapSummaryEdges = analysis.javaMapSummaryStats.edgesAdded,
                 javaMapSummaryUnsupportedOperations = analysis.javaMapSummaryStats.unsupportedOperations,
+                javaBinaryTransformSummaryEdges = analysis.javaBinaryTransformSummaryStats.edgesAdded,
+                javaConstantSwitchSummaryEdges = analysis.javaConstantSwitchSummaryStats.edgesAdded,
+                javaConstantSwitchSummarySwitchesSkippedByBudget = analysis.javaConstantSwitchSummaryStats.switchesSkippedByBudget,
+                pythonLocalListIndexSummaryEdges = analysis.pythonLocalListIndexSummaryStats.edgesAdded,
+                pythonLocalListIndexSummaryUnsupportedOperations = analysis.pythonLocalListIndexSummaryStats.unsupportedOperations,
+                javaServletParameterMapSummaryEdges = analysis.javaServletParameterMapSummaryStats.edgesAdded,
+                javaServletParameterMapSummaryMapsSkippedByMutation = analysis.javaServletParameterMapSummaryStats.mapsSkippedByMutation,
+                javaProcessBuilderListSummaryEdges = analysis.javaProcessBuilderListSummaryStats.edgesAdded,
+                javaProcessBuilderListSummaryConstructorsSkipped = analysis.javaProcessBuilderListSummaryStats.constructorsSkipped,
             )
 
         CallToolResult(
