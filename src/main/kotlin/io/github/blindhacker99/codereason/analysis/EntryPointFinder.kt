@@ -3,13 +3,14 @@ package io.github.blindhacker99.codereason.analysis
 import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.declarations.Method
-import de.fraunhofer.aisec.cpg.graph.declarations.Record
+import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import de.fraunhofer.aisec.cpg.graph.functions
-import de.fraunhofer.aisec.cpg.graph.records
+import de.fraunhofer.aisec.cpg.graph.calls
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class EntryPoint(
+    val functionId: String,
     val functionName: String,
     val file: String?,
     val line: Int?,
@@ -27,303 +28,268 @@ data class EntryPointParam(
     val source: String?,
 )
 
+/** Exact function override. File and line are a pair; a simple name must resolve uniquely. */
+@Serializable
+data class EntryPointOverride(
+    val action: String? = null,
+    val functionName: String? = null,
+    val file: String? = null,
+    val line: Int? = null,
+    val type: String? = null,
+    val framework: String? = null,
+    val httpMethod: String? = null,
+    val route: String? = null,
+)
+
+private data class CodeAnnotation(val name: String, val arguments: String?) {
+    val localName: String get() = name.substringAfterLast('.')
+}
+
 class EntryPointFinder(private val result: TranslationResult) {
+    private val pythonConstructors = result.calls.map { it.name.toString() }.toSet()
+    private val hasFlask = pythonConstructors.any { it.endsWith(".Flask") || it.endsWith(".Blueprint") }
+    private val hasFastApi = pythonConstructors.any { it.endsWith(".FastAPI") || it.endsWith(".APIRouter") }
 
-    fun findEntryPoints(filter: String? = null): List<EntryPoint> {
-        val entries = mutableListOf<EntryPoint>()
-
-        entries.addAll(findJavaHttpHandlers())
-        entries.addAll(findPythonHttpHandlers())
-        entries.addAll(findMainMethods())
-
-        return when (filter?.lowercase()) {
-            "http" -> entries.filter { it.type == "http_handler" }
-            "cli" -> entries.filter { it.type == "main" }
-            "all", null -> entries
-            else -> entries
+    fun findEntryPoints(
+        filter: String? = null,
+        overrides: List<EntryPointOverride> = emptyList(),
+    ): List<EntryPoint> {
+        val entries = linkedMapOf<String, EntryPoint>()
+        result.functions.filter { it.location != null }.forEach { func ->
+            val file = func.location?.artifactLocation?.fileName.orEmpty()
+            val entry = when {
+                file.endsWith(".java") ->
+                    detectSpringHandler(func) ?: detectServletHandler(func) ?: detectJaxRsHandler(func)
+                file.endsWith(".py") ->
+                    detectPythonWebHandler(func) ?: detectDjangoHandler(func)
+                else -> null
+            } ?: detectMain(func)
+            if (entry != null) entries[entry.functionId] = entry
         }
+
+        overrides.forEach { override ->
+            val func = resolveOverride(override)
+            val id = func.id.toString()
+            when ((override.action ?: "include").lowercase()) {
+                "exclude" -> entries.remove(id)
+                "include" -> {
+                    val base = entries[id]
+                    val type = override.type ?: base?.type ?: "http_handler"
+                    require(type == "http_handler" || type == "main") {
+                        "Override type must be http_handler or main"
+                    }
+                    val framework = override.framework ?: base?.framework ?: if (type == "http_handler") "custom" else null
+                    val method = if (type == "http_handler") override.httpMethod ?: base?.httpMethod ?: "ANY" else null
+                    val route = if (type == "http_handler") override.route ?: base?.route else null
+                    entries[id] = entry(func, type, framework, method, route)
+                }
+                else -> throw IllegalArgumentException("Override action must be include or exclude")
+            }
+        }
+
+        val selected = when ((filter ?: "all").lowercase()) {
+            "all" -> entries.values.toList()
+            "http" -> entries.values.filter { it.type == "http_handler" }
+            "cli" -> entries.values.filter { it.type == "main" }
+            else -> throw IllegalArgumentException("filter must be http, cli, or all")
+        }
+        return selected.sortedWith(compareBy({ it.file ?: "" }, { it.line ?: 0 }, { it.functionName }))
     }
 
-    private fun findJavaHttpHandlers(): List<EntryPoint> {
-        val entries = mutableListOf<EntryPoint>()
-
-        for (func in result.functions) {
-            // Spring annotations
-            val springEntry = detectSpringHandler(func)
-            if (springEntry != null) {
-                entries.add(springEntry)
-                continue
-            }
-
-            // Servlet overrides (doGet, doPost, etc.)
-            val servletEntry = detectServletHandler(func)
-            if (servletEntry != null) {
-                entries.add(servletEntry)
-                continue
-            }
-
-            // JAX-RS annotations
-            val jaxrsEntry = detectJaxRsHandler(func)
-            if (jaxrsEntry != null) {
-                entries.add(jaxrsEntry)
-                continue
-            }
+    private fun resolveOverride(override: EntryPointOverride): Function {
+        require((override.file == null) == (override.line == null)) {
+            "Override requires both file and line, or neither"
         }
-
-        return entries
+        require(override.functionName != null || override.file != null) {
+            "Override requires functionName or file+line"
+        }
+        val matches = result.functions.filter { func ->
+            func.location != null &&
+                (override.functionName == null ||
+                    func.name.toString() == override.functionName ||
+                    func.name.localName == override.functionName) &&
+                (override.file == null ||
+                    (func.location?.artifactLocation?.fileName?.endsWith(override.file) == true &&
+                        func.location?.region?.startLine == override.line))
+        }
+        require(matches.isNotEmpty()) { "Override function not found: ${override.functionName ?: "${override.file}:${override.line}"}" }
+        require(matches.size == 1) {
+            "Ambiguous override function (${matches.size} matches). Add file+line: " +
+                matches.take(10).joinToString("; ") { "${it.name} ${it.location?.artifactLocation?.fileName}:${it.location?.region?.startLine}" }
+        }
+        return matches.single()
     }
 
     private fun detectSpringHandler(func: Function): EntryPoint? {
-        val springMappings = mapOf(
-            "RequestMapping" to null,
-            "GetMapping" to "GET",
-            "PostMapping" to "POST",
-            "PutMapping" to "PUT",
-            "DeleteMapping" to "DELETE",
-            "PatchMapping" to "PATCH",
+        val method = func as? Method ?: return null
+        val record = method.recordDeclaration ?: return null
+        val classAnnotations = javaAnnotations(record.code)
+        if (classAnnotations.none { it.localName == "Controller" || it.localName == "RestController" }) return null
+        val mappings = mapOf(
+            "GetMapping" to "GET", "PostMapping" to "POST", "PutMapping" to "PUT",
+            "DeleteMapping" to "DELETE", "PatchMapping" to "PATCH", "RequestMapping" to "ANY",
         )
-
-        for (annotation in func.annotations) {
-            val annotName = annotation.name.localName
-            val httpMethod = springMappings[annotName]
-            if (httpMethod != null || annotName == "RequestMapping") {
-                val route = extractAnnotationValue(annotation, "value")
-                    ?: extractAnnotationValue(annotation, "path")
-                    ?: extractAnnotationDefaultValue(annotation)
-
-                val resolvedMethod = httpMethod
-                    ?: extractAnnotationValue(annotation, "method")
-                    ?: "ANY"
-
-                return EntryPoint(
-                    functionName = func.name.toString(),
-                    file = func.location?.artifactLocation?.fileName,
-                    line = func.location?.region?.startLine,
-                    type = "http_handler",
-                    framework = "spring",
-                    httpMethod = resolvedMethod,
-                    route = route,
-                    parameters = extractParams(func, "spring"),
-                )
-            }
-        }
-        return null
+        val mapping = javaAnnotations(func.code).firstOrNull { it.localName in mappings } ?: return null
+        val methodNames = Regex("RequestMethod\\.([A-Z]+)").findAll(mapping.arguments.orEmpty())
+            .map { it.groupValues[1] }.distinct().toList()
+        val httpMethod = if (methodNames.isNotEmpty()) methodNames.joinToString(",") else mappings.getValue(mapping.localName)
+        val classRoute = classAnnotations.firstOrNull { it.localName == "RequestMapping" }?.route()
+        return entry(func, "http_handler", "spring", httpMethod, joinRoutes(classRoute, mapping.route()))
     }
 
     private fun detectServletHandler(func: Function): EntryPoint? {
-        val servletMethods = mapOf(
-            "doGet" to "GET",
-            "doPost" to "POST",
-            "doPut" to "PUT",
-            "doDelete" to "DELETE",
-            "service" to "ANY",
-        )
-
-        val localName = func.name.localName
-        val httpMethod = servletMethods[localName] ?: return null
-
-        // Check if the function has HttpServletRequest parameter
-        val hasServletParam = func.parameters.any { param ->
-            val typeName = param.type.name.toString()
-            typeName.contains("HttpServletRequest") || typeName.contains("ServletRequest")
-        }
-
-        if (!hasServletParam) return null
-
-        return EntryPoint(
-            functionName = func.name.toString(),
-            file = func.location?.artifactLocation?.fileName,
-            line = func.location?.region?.startLine,
-            type = "http_handler",
-            framework = "servlet",
-            httpMethod = httpMethod,
-            route = null,
-            parameters = extractParams(func, "servlet"),
-        )
+        val method = func as? Method ?: return null
+        val servletMethods = mapOf("doGet" to "GET", "doPost" to "POST", "doPut" to "PUT",
+            "doDelete" to "DELETE", "doPatch" to "PATCH", "service" to "ANY")
+        val httpMethod = servletMethods[func.name.localName] ?: return null
+        val record = method.recordDeclaration ?: return null
+        if (record.superTypes.none { it.name.toString().substringAfterLast('.') == "HttpServlet" }) return null
+        if (func.parameters.none { it.type.name.toString().endsWith("HttpServletRequest") }) return null
+        return entry(func, "http_handler", "servlet", httpMethod, null)
     }
 
     private fun detectJaxRsHandler(func: Function): EntryPoint? {
-        val jaxrsMappings = mapOf(
-            "GET" to "GET",
-            "POST" to "POST",
-            "PUT" to "PUT",
-            "DELETE" to "DELETE",
-            "PATCH" to "PATCH",
-        )
-
-        for (annotation in func.annotations) {
-            val annotName = annotation.name.localName
-            val httpMethod = jaxrsMappings[annotName]
-            if (httpMethod != null) {
-                val pathAnnotation = func.annotations.find { it.name.localName == "Path" }
-                val route = pathAnnotation?.let {
-                    extractAnnotationDefaultValue(it)
-                }
-
-                return EntryPoint(
-                    functionName = func.name.toString(),
-                    file = func.location?.artifactLocation?.fileName,
-                    line = func.location?.region?.startLine,
-                    type = "http_handler",
-                    framework = "jaxrs",
-                    httpMethod = httpMethod,
-                    route = route,
-                    parameters = extractParams(func, "jaxrs"),
-                )
-            }
-        }
-        return null
+        val method = func as? Method ?: return null
+        val classAnnotations = javaAnnotations(method.recordDeclaration?.code)
+        val annotations = javaAnnotations(func.code)
+        val verbs = setOf("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
+        val verb = annotations.firstOrNull { it.localName in verbs } ?: return null
+        val classRoute = classAnnotations.firstOrNull { it.localName == "Path" }?.route()
+        val methodRoute = annotations.firstOrNull { it.localName == "Path" }?.route()
+        if (classRoute == null && methodRoute == null) return null
+        return entry(func, "http_handler", "jaxrs", verb.localName, joinRoutes(classRoute, methodRoute))
     }
 
-    private fun findPythonHttpHandlers(): List<EntryPoint> {
-        val entries = mutableListOf<EntryPoint>()
-
-        for (func in result.functions) {
-            // Flask @app.route() decorator
-            val flaskEntry = detectFlaskHandler(func)
-            if (flaskEntry != null) {
-                entries.add(flaskEntry)
-                continue
-            }
-
-            // Django view detection (function-based views)
-            val djangoEntry = detectDjangoHandler(func)
-            if (djangoEntry != null) {
-                entries.add(djangoEntry)
-                continue
-            }
-        }
-
-        return entries
-    }
-
-    private fun detectFlaskHandler(func: Function): EntryPoint? {
+    private fun detectPythonWebHandler(func: Function): EntryPoint? {
         for (annotation in func.annotations) {
-            val annotName = annotation.name.toString()
-            if (annotName.contains("route") || annotName.contains("app.route")) {
-                val route = extractAnnotationDefaultValue(annotation)
-                val methods = extractAnnotationValue(annotation, "methods")
-
-                return EntryPoint(
-                    functionName = func.name.toString(),
-                    file = func.location?.artifactLocation?.fileName,
-                    line = func.location?.region?.startLine,
-                    type = "http_handler",
-                    framework = "flask",
-                    httpMethod = methods ?: "GET",
-                    route = route,
-                    parameters = extractParams(func, "flask"),
-                )
+            val name = annotation.name.toString()
+            val receiver = name.substringBeforeLast('.', "")
+            val decorator = name.substringAfterLast('.')
+            val route = annotation.members.firstOrNull {
+                it.name.localName == "annotationArg0" || it.name.localName == "path" || it.name.localName == "rule"
+            }?.value?.code?.trim('"', '\'')
+            val methods = annotation.members.firstOrNull { it.name.localName == "methods" }?.value?.code
+                ?.let(::parseHttpMethods)
+            if (hasFlask && decorator == "route" && receiver.isNotEmpty()) {
+                return entry(func, "http_handler", "flask", methods ?: "GET", route)
+            }
+            val verbs = setOf("get", "post", "put", "delete", "patch", "head", "options")
+            if (hasFastApi && receiver.isNotEmpty() && (decorator in verbs || decorator == "api_route")) {
+                val httpMethod = if (decorator == "api_route") methods ?: "ANY" else decorator.uppercase()
+                return entry(func, "http_handler", "fastapi", httpMethod, route)
             }
         }
         return null
     }
 
     private fun detectDjangoHandler(func: Function): EntryPoint? {
-        // Django function-based views take (request, ...) as first param
-        val params = func.parameters
-        if (params.isEmpty()) return null
-
-        val firstParam = params.first()
-        val typeName = firstParam.type.name.toString()
-        val paramName = firstParam.name.localName
-
-        if (typeName.contains("HttpRequest") || paramName == "request") {
-            // Check if there's a second param suggesting URL args (Django pattern)
-            val hasUrlParams = params.size > 1 || paramName == "request"
-
-            // Only flag as Django if the param is named "request" (convention)
-            if (paramName != "request") return null
-
-            return EntryPoint(
-                functionName = func.name.toString(),
-                file = func.location?.artifactLocation?.fileName,
-                line = func.location?.region?.startLine,
-                type = "http_handler",
-                framework = "django",
-                httpMethod = "ANY",
-                route = null,
-                parameters = extractParams(func, "django"),
-            )
+        val first = func.parameters.firstOrNull() ?: return null
+        val file = func.location?.artifactLocation?.fileName.orEmpty().replace('\\', '/')
+        val djangoPath = file.endsWith("/views.py") || file == "views.py" || file.contains("/views/")
+        if (first.type.name.toString().endsWith("HttpRequest") ||
+            (first.name.localName == "request" && djangoPath)) {
+            return entry(func, "http_handler", "django", "ANY", null)
         }
         return null
     }
 
-    private fun findMainMethods(): List<EntryPoint> {
-        val entries = mutableListOf<EntryPoint>()
+    private fun detectMain(func: Function): EntryPoint? {
+        if (func.name.localName != "main") return null
+        return entry(func, "main", null, null, null)
+    }
 
-        for (func in result.functions) {
-            val localName = func.name.localName
-            if (localName == "main") {
-                entries.add(
-                    EntryPoint(
-                        functionName = func.name.toString(),
-                        file = func.location?.artifactLocation?.fileName,
-                        line = func.location?.region?.startLine,
-                        type = "main",
-                        framework = null,
-                        httpMethod = null,
-                        route = null,
-                        parameters = extractParams(func, null),
-                    )
-                )
+    private fun entry(func: Function, type: String, framework: String?, httpMethod: String?, route: String?): EntryPoint =
+        EntryPoint(
+            functionId = func.id.toString(),
+            functionName = func.name.toString(),
+            file = func.location?.artifactLocation?.fileName,
+            line = func.location?.region?.startLine,
+            type = type,
+            framework = framework,
+            httpMethod = httpMethod,
+            route = route,
+            parameters = func.parameters.map { param ->
+                EntryPointParam(param.name.localName, param.type.name.toString(), classifyParamSource(param, framework, route))
+            },
+        )
+
+    private fun classifyParamSource(param: Parameter, framework: String?, route: String?): String? {
+        val annotationNames = param.annotations.map { it.name.localName } + javaAnnotations(param.code).map { it.localName }
+        for (name in annotationNames) {
+            when (name) {
+                "RequestParam", "QueryParam" -> return "query"
+                "PathVariable", "PathParam" -> return "path"
+                "RequestBody" -> return "body"
+                "RequestHeader", "HeaderParam" -> return "header"
+                "CookieValue", "CookieParam" -> return "cookie"
             }
         }
-
-        return entries
-    }
-
-    private fun extractParams(func: Function, framework: String?): List<EntryPointParam> {
-        return func.parameters.map { param ->
-            val source = classifyParamSource(param, framework)
-            EntryPointParam(
-                name = param.name.localName,
-                type = param.type.name.toString(),
-                source = source,
-            )
-        }
-    }
-
-    private fun classifyParamSource(
-        param: de.fraunhofer.aisec.cpg.graph.declarations.Parameter,
-        framework: String?,
-    ): String? {
-        // Check annotations for source classification
-        for (annotation in param.annotations) {
-            val annotName = annotation.name.localName
-            return when (annotName) {
-                "RequestParam", "QueryParam" -> "query"
-                "PathVariable", "PathParam" -> "path"
-                "RequestBody" -> "body"
-                "RequestHeader", "HeaderParam" -> "header"
-                "CookieValue", "CookieParam" -> "cookie"
-                else -> null
-            } ?: continue
-        }
-
-        // Infer from type for servlet
         if (framework == "servlet") {
-            val typeName = param.type.name.toString()
-            if (typeName.contains("HttpServletRequest")) return "request"
-            if (typeName.contains("HttpServletResponse")) return "response"
+            val type = param.type.name.toString()
+            if (type.endsWith("HttpServletRequest")) return "request"
+            if (type.endsWith("HttpServletResponse")) return "response"
         }
-
+        if (framework == "django" && param.name.localName == "request") return "request"
+        if (framework == "fastapi") {
+            return if (route?.contains("{${param.name.localName}}") == true) "path" else "query"
+        }
         return null
     }
 
-    private fun extractAnnotationValue(
-        annotation: de.fraunhofer.aisec.cpg.graph.Annotation,
-        key: String,
-    ): String? {
-        val member = annotation.members.find { it.name.localName == key }
-        return member?.value?.code?.removeSurrounding("\"")
+    private fun parseHttpMethods(code: String): String? {
+        val verbs = setOf("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
+        val methods = Regex("[\\\"']([A-Za-z]+)[\\\"']").findAll(code)
+            .map { it.groupValues[1].uppercase() }.filter { it in verbs }.distinct().toList()
+        return methods.takeIf { it.isNotEmpty() }?.joinToString(",")
     }
 
-    private fun extractAnnotationDefaultValue(
-        annotation: de.fraunhofer.aisec.cpg.graph.Annotation,
-    ): String? {
-        // Default value is typically the first member or "value" member
-        val member = annotation.members.firstOrNull()
-        return member?.value?.code?.removeSurrounding("\"")
+    private fun CodeAnnotation.route(): String? {
+        val args = arguments ?: return null
+        return Regex("[\\\"']([^\\\"']+)[\\\"']").find(args)?.groupValues?.get(1)
+    }
+
+    private fun joinRoutes(parent: String?, child: String?): String? {
+        if (parent == null && child == null) return null
+        val parts = listOfNotNull(parent, child).map { it.trim('/') }.filter { it.isNotEmpty() }
+        return if (parts.isEmpty()) "/" else "/" + parts.joinToString("/")
+    }
+
+    /** CPG's Java frontend currently retains annotation text in code but may leave annotations empty. */
+    private fun javaAnnotations(code: String?): List<CodeAnnotation> {
+        val source = code?.trimStart() ?: return emptyList()
+        val annotations = mutableListOf<CodeAnnotation>()
+        var index = 0
+        while (index < source.length && source[index] == '@') {
+            index++
+            val nameStart = index
+            while (index < source.length && (source[index].isLetterOrDigit() || source[index] == '_' || source[index] == '.')) index++
+            if (index == nameStart) break
+            val name = source.substring(nameStart, index)
+            while (index < source.length && source[index].isWhitespace()) index++
+            var arguments: String? = null
+            if (index < source.length && source[index] == '(') {
+                val start = ++index
+                var depth = 1
+                var quote: Char? = null
+                while (index < source.length && depth > 0) {
+                    val char = source[index]
+                    if (quote != null) {
+                        if (char == '\\') index++ else if (char == quote) quote = null
+                    } else {
+                        when (char) {
+                            '\'', '"' -> quote = char
+                            '(' -> depth++
+                            ')' -> depth--
+                        }
+                    }
+                    index++
+                }
+                if (depth != 0) break
+                arguments = source.substring(start, index - 1)
+            }
+            annotations.add(CodeAnnotation(name, arguments))
+            while (index < source.length && source[index].isWhitespace()) index++
+        }
+        return annotations
     }
 }

@@ -1,6 +1,7 @@
 package io.github.blindhacker99.codereason.model
 
 import de.fraunhofer.aisec.cpg.passes.Description
+import io.github.blindhacker99.codereason.analysis.EntryPointOverride
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -9,6 +10,8 @@ data class AnalyzeProjectPayload(
     val path: String,
     @Description("Languages to enable for analysis. Defaults to auto-detect. Options: java, python.")
     val languages: List<String>? = null,
+    @Description("Optional exact include/exclude rules for framework entrypoints. Applied to entrypoint and default call-path queries until the next analysis.")
+    val entryPointOverrides: List<EntryPointOverride>? = null,
 )
 
 @Serializable

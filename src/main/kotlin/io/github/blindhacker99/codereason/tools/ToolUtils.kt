@@ -1,6 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
 import de.fraunhofer.aisec.cpg.TranslationResult
+import io.github.blindhacker99.codereason.analysis.EntryPointOverride
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -17,6 +18,8 @@ import kotlinx.serialization.json.*
 var globalAnalysisResult: TranslationResult? = null
 
 var globalTranslationContext: de.fraunhofer.aisec.cpg.TranslationContext? = null
+
+var globalEntryPointOverrides: List<EntryPointOverride> = emptyList()
 
 fun KType.toSchemaType(
     typeProjections: Map<KTypeParameter, KTypeProjection?>? = null

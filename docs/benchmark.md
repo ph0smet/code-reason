@@ -23,7 +23,7 @@ PYTHONPATH="$site_packages" JEP_LIBRARY_PATH="$site_packages/jep" ./gradlew benc
 
 `-PjepLibraryPath=/path/to/site-packages/jep` can replace `JEP_LIBRARY_PATH`. The task fails if any case has a setup or analysis error, while preserving the JSON and Markdown report. It does **not** fail on a detection miss; the labels expose current accuracy and keep the benchmark useful while the analyzers improve.
 
-The default `test` and `build` tasks exclude this benchmark. CI installs JEP separately and runs it on each pull request and main push.
+The default `test` and `build` tasks exclude this benchmark. They include Python framework integration tests, so provide the same JEP environment when running the full build. CI installs JEP before the build and runs the benchmark separately on each pull request and main push.
 
 ## Baseline and limits
 
