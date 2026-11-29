@@ -70,8 +70,25 @@ tasks.test {
     useJUnitPlatform()
     exclude("**/LabeledBenchmarkTest.class")
     exclude("**/OwaspRepositoryBenchmarkTest.class")
+    exclude("**/RealAppBenchmarkTest.class")
     maxHeapSize = "4g"
     jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+}
+
+tasks.register<Test>("realAppBenchmark") {
+    description = "Measure pinned Spring PetClinic and Flaskr application tasks"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    include("**/RealAppBenchmarkTest.class")
+    maxHeapSize = "4g"
+    jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+    systemProperty("realAppBenchmark.root", providers.gradleProperty("realAppBenchmarkRoot")
+        .orElse(layout.buildDirectory.dir("real-app-benchmarks").map { it.asFile.absolutePath }).get())
+    systemProperty("realAppBenchmark.output", providers.gradleProperty("realAppBenchmarkOutput")
+        .orElse(layout.buildDirectory.file("reports/real-app-benchmark/results.json").map { it.asFile.absolutePath }).get())
+    outputs.upToDateWhen { false }
 }
 
 tasks.register<Test>("owaspBenchmark") {

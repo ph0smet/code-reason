@@ -125,6 +125,22 @@ class TaintCatalogPrecisionIntegrationTest {
     }
 
     @Test
+    fun `Flask form subscripts taint SQL text but not bound values`() {
+        val file = File("src/test/resources/fixtures/python/flask_form_subscript_sql.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val analyzer = TaintAnalyzer(analysis.result)
+            val coverage = analyzer.coverage(PythonSqliCatalog)
+            assertEquals(2, coverage.matchedSourcesBySpec["flask.request.form.__getitem__"])
+            val findings = analyzer.analyzeCatalog(PythonSqliCatalog).filterNot { it.sanitized }
+            assertEquals(listOf(10), findings.mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            assertTrue(findings.all { it.source.node.location?.region?.startLine == 9 })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
     fun `JDBC batch SQL and servlet parameter-map reflection are modeled`() {
         val file = File("src/test/resources/fixtures/java/catalog/ServletBatchCases.java").canonicalFile
         val analysis = analyzeProjectSources(listOf(file), file.parentFile)
