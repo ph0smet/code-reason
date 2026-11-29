@@ -46,6 +46,8 @@ data class QueryDataflowResult(
     val status: String,
     val stoppedAt: List<AnalysisGap>,
     val truncated: Boolean,
+    val inferredContextTransitionsSuppressed: Int,
+    val stoppedAtTruncated: Boolean,
 )
 
 fun Server.addQueryDataflowTool() {
@@ -55,6 +57,7 @@ fun Server.addQueryDataflowTool() {
             "Query data flow reachability from a given code location. Shows all nodes reachable " +
                 "via DFG edges in the specified direction. Use forward to see where data flows to " +
                 "(e.g., from a source). Use backward to see where data comes from (e.g., into a sink). " +
+                "Returns from inferred library bodies into unrelated concrete functions are excluded and reported as gaps. " +
                 "Use selector to choose a function parameter or indexed call argument directly. Ambiguous selectors return JSON candidates. " +
                 "Requires reason_analyze_project first. " +
                 "A finished traversal describes the current CPG graph, not proof that an unmodeled flow is impossible.",
@@ -75,7 +78,7 @@ fun Server.addQueryDataflowTool() {
             return@addTool CallToolResult(content = listOf(TextContent(Json.encodeToString(selection.issue))))
         }
         val startNode = selection.node!!
-        val traversal = traverseDataflow(startNode, directionStr, maxNodes)
+        val traversal = traverseDataflow(startNode, directionStr, maxNodes, result)
 
         val startInfo = nodeToInfo(startNode)
         val reachableInfos = traversal.reachable
@@ -90,6 +93,8 @@ fun Server.addQueryDataflowTool() {
             status = if (traversal.truncated || traversal.stoppedAt.isNotEmpty()) "incomplete" else "finished",
             stoppedAt = traversal.stoppedAt,
             truncated = traversal.truncated,
+            inferredContextTransitionsSuppressed = traversal.inferredContextTransitionsSuppressed,
+            stoppedAtTruncated = traversal.stoppedAtTruncated,
         )
 
         CallToolResult(content = listOf(TextContent(Json.encodeToString(queryResult))))

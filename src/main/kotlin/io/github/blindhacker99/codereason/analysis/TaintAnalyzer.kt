@@ -39,12 +39,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
     private enum class PathDecision { ACCEPTED, INFERRED_CONTEXT, REJECTED }
     private val constantBranchFilter = ConstantBranchFilter(result)
     private val memberCalls by lazy { result.calls.filterIsInstance<MemberCall>() }
-    private val concreteCallRelations by lazy {
-        result.calls.flatMap { call ->
-            val caller = enclosingFunction(call) ?: return@flatMap emptyList()
-            call.invokes.filterNot { it.isInferred }.map { target -> caller to target }
-        }.toSet()
-    }
+    private val inferredCallContext by lazy { InferredCallContext(result) }
     var infeasibleConstantBranchPathsSuppressed: Int = 0
         private set
     var inferredCallContextPathsSuppressed: Int = 0
@@ -131,7 +126,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 distinctMapKeyPathsSuppressed++
                 return PathDecision.REJECTED
             }
-            if (crossesInferredCallContext(pathNodes)) {
+            if (inferredCallContext.crosses(pathNodes)) {
                 inferredCallContextPathsSuppressed++
                 return PathDecision.INFERRED_CONTEXT
             }
@@ -306,25 +301,6 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 }
                 // Only suppress a direct imprecise container hop, not an explicit copy or transform.
                 if (code != first.groupValues[1]) break
-            }
-        }
-        return false
-    }
-
-    /** An inferred library body must return to the same concrete function that entered it. */
-    private fun crossesInferredCallContext(path: List<Node>): Boolean {
-        var priorConcrete: Function? = null
-        var throughInferred = false
-        for (node in path) {
-            val owner = (node as? Function) ?: enclosingFunction(node) ?: continue
-            if (owner.isInferred) {
-                throughInferred = true
-            } else {
-                if (throughInferred && priorConcrete != null && priorConcrete !== owner &&
-                    (priorConcrete to owner) !in concreteCallRelations &&
-                    (owner to priorConcrete) !in concreteCallRelations) return true
-                priorConcrete = owner
-                throughInferred = false
             }
         }
         return false
