@@ -12,6 +12,7 @@ object PythonSqliCatalog : SourceSinkCatalog {
     override val sources =
         listOf(
             TaintSpec(SQLI, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
+            TaintSpec(SQLI, PYTHON, "flask.request.args.getlist", SOURCE, "Flask query parameter values"),
             TaintSpec(SQLI, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
             TaintSpec(SQLI, PYTHON, "flask.request.values.get", SOURCE, "Flask combined params"),
             TaintSpec(SQLI, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),

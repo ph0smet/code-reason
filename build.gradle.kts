@@ -14,10 +14,6 @@ application {
 
 repositories {
     mavenCentral()
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-        name = "Central Portal Snapshots"
-        mavenContent { snapshotsOnly() }
-    }
 }
 
 java {
@@ -35,9 +31,8 @@ kotlin {
     }
 }
 
-// CPG: temporarily pinned to main-SNAPSHOT until 11.x stable lands on Maven Central.
-// Source: Sonatype Central Portal Snapshots (configured in repositories above).
-val cpgVersion = "main-SNAPSHOT"
+// Immutable CPG release; benchmark reports retain the resolved jar hash for auditability.
+val cpgVersion = "11.0.5"
 
 dependencies {
     // CPG

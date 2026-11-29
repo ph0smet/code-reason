@@ -112,6 +112,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
                 for ((sink, pathNodes) in hitSinks) {
                     if (crossesDistinctConstantMapKeys(pathNodes)) continue
+                    if (sink.spec.fqn == "flask.response.return" && flowsThroughFlaskHeaders(pathNodes)) continue
                     val sanitized = checkSanitization(pathNodes, catalog)
                     val candidate = RawFinding(
                         source = source,
@@ -235,6 +236,17 @@ class TaintAnalyzer(private val result: TranslationResult) {
             }
         }
         return false
+    }
+
+    private fun flowsThroughFlaskHeaders(path: List<Node>): Boolean {
+        if (path.none { it is Call && it.name.localName == "make_response" }) return false
+        fun compact(code: String?) = code.orEmpty().filterNot { it.isWhitespace() }
+        return path.zipWithNext().any { (header, tuple) ->
+            val headerCode = compact(header.code)
+            val tupleCode = compact(tuple.code)
+            headerCode.startsWith("{") && headerCode.contains(':') &&
+                tupleCode.startsWith("(") && tupleCode.contains(",$headerCode")
+        }
     }
 
     private fun extractHitSinks(

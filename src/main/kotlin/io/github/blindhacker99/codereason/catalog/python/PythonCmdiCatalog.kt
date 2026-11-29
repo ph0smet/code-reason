@@ -12,6 +12,7 @@ object PythonCmdiCatalog : SourceSinkCatalog {
     override val sources =
         listOf(
             TaintSpec(CMDI, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
+            TaintSpec(CMDI, PYTHON, "flask.request.args.getlist", SOURCE, "Flask query parameter values"),
             TaintSpec(CMDI, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
             TaintSpec(CMDI, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),
             TaintSpec(CMDI, PYTHON, "flask.request.headers.getlist", SOURCE, "Flask request headers"),

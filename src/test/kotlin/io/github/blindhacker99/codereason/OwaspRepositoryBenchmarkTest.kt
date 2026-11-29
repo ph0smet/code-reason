@@ -1,12 +1,15 @@
 package io.github.blindhacker99.codereason
 
 import de.fraunhofer.aisec.cpg.graph.calls
+import de.fraunhofer.aisec.cpg.graph.functions
 import de.fraunhofer.aisec.cpg.graph.nodes
 import de.fraunhofer.aisec.cpg.TranslationManager
 import io.github.blindhacker99.codereason.analysis.EntryPointFinder
+import io.github.blindhacker99.codereason.analysis.CallGraphNavigator
 import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.TaintAnalyzer
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
+import io.github.blindhacker99.codereason.analysis.traverseDataflow
 import io.github.blindhacker99.codereason.catalog.CatalogRegistry
 import io.github.blindhacker99.codereason.catalog.LanguageProfile
 import io.github.blindhacker99.codereason.catalog.VulnClass
@@ -31,6 +34,7 @@ private data class OwaspCase(
     val expectedVulnerable: Boolean,
     val verdict: String,
     val unsanitizedFindings: Int,
+    val findingsWithCaseOrHelperSource: Int,
     val pathsWithConcreteDfgEdges: Int,
     val pathsWithSourceAndSinkLocations: Int,
     val pathsWithSourceInAnotherCase: Int,
@@ -53,8 +57,23 @@ private data class OwaspRepositoryResult(
     val httpEntrypointsInCases: Int,
     val analysisMs: Double,
     val scanMsByCategory: Map<String, Double>,
+    val primitiveProbe: PrimitiveProbe,
     val heapAfterAnalysisBytes: Long,
     val cases: List<OwaspCase>,
+)
+
+@Serializable
+private data class PrimitiveProbe(
+    val entrypointLookupMs: Double,
+    val callSliceMs: Double?,
+    val callSliceFunctions: Int?,
+    val callPathMs: Double?,
+    val callPathsFound: Int?,
+    val dataflowTraversalMs: Double?,
+    val dataflowReachable: Int?,
+    val dataflowTruncated: Boolean?,
+    val evidenceBuildMs: Double?,
+    val evidenceBytes: Int?,
 )
 
 @Serializable
@@ -63,6 +82,7 @@ private data class OwaspReport(
     val samplePerLabelAndCategory: Int,
     val selection: String,
     val javaVersion: String,
+    val cpgCoreArtifact: String,
     val cpgCoreSha256: String,
     val repositories: List<OwaspRepositoryResult>,
     val truePositive: Int,
@@ -90,10 +110,11 @@ class OwaspRepositoryBenchmarkTest {
         )
         val verdicts = repositories.flatMap { it.cases }.groupingBy { it.verdict }.eachCount()
         val report = OwaspReport(
-            schemaVersion = 1,
+            schemaVersion = 3,
             samplePerLabelAndCategory = perLabel,
             selection = "SHA-256(language:category:label:case-id), lowest hashes first",
             javaVersion = System.getProperty("java.version"),
+            cpgCoreArtifact = File(TranslationManager::class.java.protectionDomain.codeSource.location.toURI()).name,
             cpgCoreSha256 = sha256(File(TranslationManager::class.java.protectionDomain.codeSource.location.toURI())),
             repositories = repositories,
             truePositive = verdicts["tp"] ?: 0,
@@ -170,7 +191,10 @@ class OwaspRepositoryBenchmarkTest {
             val calls = result.calls.filter { call ->
                 caseFiles.values.any { it.name == File(call.location?.artifactLocation?.fileName.orEmpty()).name }
             }
-            val entryFiles = EntryPointFinder(result).findEntryPoints("http")
+            val entrypointStarted = System.nanoTime()
+            val entrypoints = EntryPointFinder(result).findEntryPoints("http")
+            val entrypointMs = elapsedMs(entrypointStarted)
+            val entryFiles = entrypoints
                 .mapNotNull { it.file?.let(::File)?.name }.toSet()
             val profile = if (language == "java") LanguageProfile.JAVA else LanguageProfile.PYTHON
             val scanMs = linkedMapOf<String, Double>()
@@ -186,10 +210,14 @@ class OwaspRepositoryBenchmarkTest {
                 val findings = findingsByCategory.getValue(label.category).filter { finding ->
                     !finding.sanitized && File(finding.sink.node.location?.artifactLocation?.fileName.orEmpty()).name == fileName
                 }
+                val caseOrHelperFindings = findings.filterNot { finding ->
+                    val sourceFile = File(finding.source.node.location?.artifactLocation?.fileName.orEmpty()).name
+                    sourceFile.isEmpty() || (sourceFile.startsWith("BenchmarkTest") && sourceFile != fileName)
+                }
                 val verdict = when {
-                    findings.isNotEmpty() && label.vulnerable -> "tp"
-                    findings.isNotEmpty() -> "fp"
+                    caseOrHelperFindings.isNotEmpty() && label.vulnerable -> "tp"
                     label.vulnerable -> "fn"
+                    caseOrHelperFindings.isNotEmpty() -> "fp"
                     else -> "tn"
                 }
                 OwaspCase(
@@ -198,6 +226,7 @@ class OwaspRepositoryBenchmarkTest {
                     expectedVulnerable = label.vulnerable,
                     verdict = verdict,
                     unsanitizedFindings = findings.size,
+                    findingsWithCaseOrHelperSource = caseOrHelperFindings.size,
                     pathsWithConcreteDfgEdges = findings.count { finding ->
                         finding.pathNodes.size >= 2 && finding.pathNodes.zipWithNext().all { (a, b) -> b in a.nextDFG }
                     },
@@ -221,6 +250,38 @@ class OwaspRepositoryBenchmarkTest {
                     },
                 )
             }
+            // Fixed, bounded warm probes on the analyzed graph. They are latency observations,
+            // not correctness labels for the navigation and traversal primitives.
+            val root = entrypoints.firstOrNull()?.let { entry ->
+                result.functions.firstOrNull { it.id.toString() == entry.functionId }
+            }
+            val navigator = CallGraphNavigator(result)
+            val sliceStarted = System.nanoTime()
+            val slice = root?.let { navigator.slice(it, "forward", 3, 100) }
+            val sliceMs = root?.let { elapsedMs(sliceStarted) }
+            val target = slice?.nodes?.firstOrNull { it.depth > 0 }?.function?.nodeId?.let { id ->
+                result.functions.firstOrNull { it.id.toString() == id }
+            }
+            val pathStarted = System.nanoTime()
+            val paths = if (root != null && target != null)
+                navigator.paths(listOf(root), target, 3, 10, 500) else null
+            val pathMs = paths?.let { elapsedMs(pathStarted) }
+            val probeFinding = findingsByCategory.values.flatten().filterNot { it.sanitized }
+                .sortedWith(compareBy({ it.source.node.location?.artifactLocation?.fileName.orEmpty() },
+                    { it.source.node.location?.region?.startLine ?: Int.MAX_VALUE },
+                    { it.sink.node.location?.artifactLocation?.fileName.orEmpty() },
+                    { it.sink.node.location?.region?.startLine ?: Int.MAX_VALUE }))
+                .firstOrNull()
+            val traversalStarted = System.nanoTime()
+            val traversal = probeFinding?.let { traverseDataflow(it.source.node, "forward", 200) }
+            val traversalMs = traversal?.let { elapsedMs(traversalStarted) }
+            val evidenceStarted = System.nanoTime()
+            val evidence = probeFinding?.let { EvidenceChainBuilder().buildChain(it) }
+            val evidenceMs = evidence?.let { elapsedMs(evidenceStarted) }
+            val probe = PrimitiveProbe(entrypointMs, sliceMs, slice?.nodes?.size,
+                pathMs, paths?.paths?.size, traversalMs, traversal?.reachable?.size,
+                traversal?.truncated, evidenceMs,
+                evidence?.let { json.encodeToString(it).toByteArray(StandardCharsets.UTF_8).size })
             return OwaspRepositoryResult(
                 language = language,
                 revision = expectedRevision,
@@ -234,6 +295,7 @@ class OwaspRepositoryBenchmarkTest {
                 httpEntrypointsInCases = cases.count { it.httpEntrypointDetected },
                 analysisMs = analysisMs,
                 scanMsByCategory = scanMs,
+                primitiveProbe = probe,
                 heapAfterAnalysisBytes = heapAfterAnalysis,
                 cases = cases,
             )
@@ -265,7 +327,7 @@ class OwaspRepositoryBenchmarkTest {
     private fun markdown(report: OwaspReport): String = buildString {
         appendLine("# OWASP repository benchmark")
         appendLine()
-        appendLine("Pinned Java and Python OWASP Benchmark sources. ${report.samplePerLabelAndCategory} cases per vulnerability label and class, selected by ${report.selection}. These are repo-derived case files plus their shared helpers; the full suites are not analyzed. CPG core SHA-256: `${report.cpgCoreSha256}`.")
+        appendLine("Pinned Java and Python OWASP Benchmark sources. ${report.samplePerLabelAndCategory} cases per vulnerability label and class, selected by ${report.selection}. These are repo-derived case files plus their shared helpers; the full suites are not analyzed. CPG artifact: `${report.cpgCoreArtifact}`; SHA-256: `${report.cpgCoreSha256}`.")
         appendLine()
         appendLine("| Language | Revision | Cases | Files | TP | FN | FP | TN | HTTP entries | Concrete / inferred / unresolved calls | CPG ms | Scan ms | Heap after analysis MiB | Evidence KiB |")
         appendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |")
@@ -274,6 +336,14 @@ class OwaspRepositoryBenchmarkTest {
             appendLine("| ${repo.language} | `${repo.revision.take(12)}` | ${repo.selectedCaseFiles} | ${repo.analyzedSourceFiles} | ${counts["tp"] ?: 0} | ${counts["fn"] ?: 0} | ${counts["fp"] ?: 0} | ${counts["tn"] ?: 0} | ${repo.httpEntrypointsInCases}/${repo.selectedCaseFiles} | ${repo.callsWithConcreteTarget}/${repo.callsWithInferredTargetOnly}/${repo.callsWithNoTarget} | ${"%.1f".format(repo.analysisMs)} | ${"%.1f".format(repo.scanMsByCategory.values.sum())} | ${"%.1f".format(repo.heapAfterAnalysisBytes / 1048576.0)} | ${"%.1f".format(repo.cases.sumOf { it.evidenceBytes } / 1024.0)} |")
         }
         appendLine()
-        appendLine("TP=${report.truePositive}, FN=${report.falseNegative}, FP=${report.falsePositive}, TN=${report.trueNegative}. JSON report size: ${report.reportBytes} bytes. Verdicts use OWASP category labels and unsanitized findings with a sink in the case file. Evidence bytes include up to three serialized paths per case. Concrete DFG-edge, source/sink location, and cross-case source counts are in JSON. Times are single runs in one JVM; heap is an after-analysis observation, not peak RSS. Misses can reflect unsupported framework semantics, incomplete dependencies, or graph limitations. This sampled result is not a full OWASP scorecard.")
+        appendLine("| Language | Entrypoint lookup ms | Call slice ms / functions | Call path ms / paths | DFG traversal ms / nodes | Evidence build ms / bytes |")
+        appendLine("| --- | ---: | ---: | ---: | ---: | ---: |")
+        report.repositories.forEach { repo ->
+            val probe = repo.primitiveProbe
+            fun duration(value: Double?) = value?.let { "%.2f".format(it) } ?: "n/a"
+            appendLine("| ${repo.language} | ${duration(probe.entrypointLookupMs)} | ${duration(probe.callSliceMs)} / ${probe.callSliceFunctions ?: "n/a"} | ${duration(probe.callPathMs)} / ${probe.callPathsFound ?: "n/a"} | ${duration(probe.dataflowTraversalMs)} / ${probe.dataflowReachable ?: "n/a"} | ${duration(probe.evidenceBuildMs)} / ${probe.evidenceBytes ?: "n/a"} |")
+        }
+        appendLine()
+        appendLine("TP=${report.truePositive}, FN=${report.falseNegative}, FP=${report.falsePositive}, TN=${report.trueNegative}. Cross-case source paths observed: ${report.repositories.sumOf { repo -> repo.cases.sumOf { it.pathsWithSourceInAnotherCase } }}. JSON report size: ${report.reportBytes} bytes. Verdicts use OWASP category labels and unsanitized paths with a sink in the case file and a source in that case or its shared helpers. Cross-case-only paths do not determine a case-level verdict; their counts remain in JSON. Evidence bytes include up to three serialized paths per case. Concrete DFG-edge and source/sink location counts are in JSON. Warm primitive probes use one selected HTTP entrypoint and one finding per language; they are latency samples without independent correctness labels. Times are single runs in one JVM; heap is an after-analysis observation, not peak RSS. Misses can reflect unsupported framework semantics, incomplete dependencies, or graph limitations. This sampled result is not a full OWASP scorecard.")
     }
 }

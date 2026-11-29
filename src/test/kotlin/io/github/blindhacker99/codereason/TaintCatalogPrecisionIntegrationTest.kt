@@ -102,4 +102,93 @@ class TaintCatalogPrecisionIntegrationTest {
             analysis.context.executedFrontends.forEach { it.cleanup() }
         }
     }
+
+    @Test
+    fun `Python list append reaches later argument with explicit summary provenance but clear stops it`() {
+        val file = File("src/test/resources/fixtures/python/list_append_summary.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.pythonListSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(PythonCmdiCatalog)
+            assertEquals(listOf(14), findings.mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            val chain = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(chain.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:python-list-append" in it.edgeToNext.labels })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `Java local list index follows add and remove order`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ListIndexSummary.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.javaListSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaSqliCatalog)
+            val sinkLines = findings.mapNotNull { it.sink.node.location?.region?.startLine }.distinct()
+            assertEquals(listOf(16), sinkLines)
+            val chain = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(chain.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:java-local-list-index" in it.edgeToNext.labels })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `raw Flask response models the body but excludes header-only paths`() {
+        val file = File("src/test/resources/fixtures/python/flask_response_parts.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(PythonXssCatalog)
+            assertEquals(listOf(9), findings.mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `ConfigParser summary preserves literal section and key identity`() {
+        val file = File("src/test/resources/fixtures/python/configparser_summary.py").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            assertTrue(analysis.pythonConfigParserSummaryStats.edgesAdded > 0)
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(PythonSqliCatalog)
+            assertEquals(listOf(16), findings.mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            val chain = EvidenceChainBuilder().buildChain(findings.single())
+            assertTrue(chain.steps.any { it.edgeToNext?.provenance == "code_reason_summary" &&
+                "code-reason:python-configparser-key" in it.edgeToNext.labels })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `servlet header enumeration reaches printf while ESAPI HTML encoding is recognized`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ServletCatalogVariants.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaXssCatalog)
+            assertEquals(listOf(11), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            assertTrue(findings.any { it.sanitized && it.sink.node.location?.region?.startLine == 18 })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
+
+    @Test
+    fun `Runtime exec environment argument is modeled separately from command argument`() {
+        val file = File("src/test/resources/fixtures/java/catalog/ServletCatalogVariants.java").canonicalFile
+        val analysis = analyzeProjectSources(listOf(file), file.parentFile)
+        try {
+            val findings = TaintAnalyzer(analysis.result).analyzeCatalog(JavaCmdiCatalog)
+            assertEquals(listOf(24), findings.filterNot { it.sanitized }
+                .mapNotNull { it.sink.node.location?.region?.startLine }.distinct())
+            assertTrue(findings.all { it.sink.spec.paramIndex == 1 })
+        } finally {
+            analysis.context.executedFrontends.forEach { it.cleanup() }
+        }
+    }
 }

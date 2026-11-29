@@ -24,6 +24,7 @@ data class DfgEdgeEvidence(
     val contextSensitive: Boolean,
     val functionSummary: Boolean,
     val inferredEndpoint: Boolean,
+    val labels: List<String> = emptyList(),
 )
 
 @Serializable
