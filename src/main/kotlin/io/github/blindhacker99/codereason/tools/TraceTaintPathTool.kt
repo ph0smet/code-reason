@@ -24,6 +24,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class TraceTaintPathPayload(
+    @Description("Precise source selector: nodeId or file+line, function parameter, or call argument.")
+    val sourceSelector: DataflowSelector? = null,
+    @Description("Precise sink selector: nodeId or file+line, function parameter, or call argument.")
+    val sinkSelector: DataflowSelector? = null,
     @Description("Source file path (e.g. src/main/java/com/example/Foo.java). Required with sourceLine, sinkFile, sinkLine.")
     val sourceFile: String? = null,
     @Description("Source line number (1-based) where tainted data originates.")
@@ -45,8 +49,9 @@ fun Server.addTraceTaintPathTool() {
         name = "reason_trace_taint_path",
         description =
             "Trace the data-flow path between any two points in the code, returning every " +
-                "intermediate step with code context. Primary input: source and sink coordinates " +
-                "(sourceFile/sourceLine + sinkFile/sinkLine), or exact node IDs from the current analysis. Use this whenever you know where " +
+                "intermediate step with code context. Use sourceSelector and sinkSelector for precise " +
+                "function parameters, indexed call arguments, source locations, or exact node IDs. " +
+                "Ambiguous selectors return structured JSON candidates. Use this whenever you know where " +
                 "tainted data enters and where it is consumed, even if reason_scan_injections did " +
                 "not flag the flow. As a shortcut, pass findingId to replay a scanner-reported " +
                 "finding.",
@@ -54,16 +59,13 @@ fun Server.addTraceTaintPathTool() {
         val result = requireAnalysisResult()
         val chainBuilder = EvidenceChainBuilder()
 
-        if ((payload.sourceNodeId != null && payload.sinkNodeId != null) ||
-            (payload.sourceFile != null && payload.sourceLine != null &&
-                payload.sinkFile != null && payload.sinkLine != null)) {
-            val sourceNode = resolveDataflowNode(result, payload.sourceFile, payload.sourceLine, payload.sourceNodeId)
-            val sinkNode = resolveDataflowNode(result, payload.sinkFile, payload.sinkLine, payload.sinkNodeId)
-
-            val chain = traceAndBuildChain(sourceNode, sinkNode, "custom", chainBuilder)
-            CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
-
-        } else if (payload.findingId != null) {
+        if (payload.findingId != null) {
+            require(payload.sourceSelector == null && payload.sinkSelector == null &&
+                payload.sourceNodeId == null && payload.sinkNodeId == null &&
+                payload.sourceFile == null && payload.sourceLine == null &&
+                payload.sinkFile == null && payload.sinkLine == null) {
+                "Use findingId or explicit source and sink selectors, not both"
+            }
             val finding = lastScanFindings.find { it.id == payload.findingId }
                 ?: throw IllegalArgumentException("Finding not found: ${payload.findingId}. Run reason_scan_injections first.")
 
@@ -76,10 +78,32 @@ fun Server.addTraceTaintPathTool() {
             CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
 
         } else {
-            throw IllegalArgumentException(
-                "Provide source and sink coordinates (all four of sourceFile, sourceLine, sinkFile, sinkLine), both node IDs, " +
-                    "or alternatively a findingId from reason_scan_injections."
+            require(payload.sourceSelector == null || (payload.sourceNodeId == null && payload.sourceFile == null && payload.sourceLine == null)) {
+                "Use sourceSelector or legacy source fields, not both"
+            }
+            require(payload.sinkSelector == null || (payload.sinkNodeId == null && payload.sinkFile == null && payload.sinkLine == null)) {
+                "Use sinkSelector or legacy sink fields, not both"
+            }
+            val source = resolveDataflowSelector(
+                result,
+                payload.sourceSelector ?: DataflowSelector(nodeId = payload.sourceNodeId,
+                    file = payload.sourceFile, line = payload.sourceLine),
+                "source",
             )
+            if (source.issue != null) return@addTool CallToolResult(
+                content = listOf(TextContent(Json.encodeToString(source.issue)))
+            )
+            val sink = resolveDataflowSelector(
+                result,
+                payload.sinkSelector ?: DataflowSelector(nodeId = payload.sinkNodeId,
+                    file = payload.sinkFile, line = payload.sinkLine),
+                "sink",
+            )
+            if (sink.issue != null) return@addTool CallToolResult(
+                content = listOf(TextContent(Json.encodeToString(sink.issue)))
+            )
+            val chain = traceAndBuildChain(source.node!!, sink.node!!, "custom", chainBuilder)
+            CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
         }
     }
 }

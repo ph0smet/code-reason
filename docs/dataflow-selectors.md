@@ -1,0 +1,33 @@
+# Precise data-flow selectors
+
+`reason_query_dataflow` accepts a `selector` for its starting value. `reason_trace_taint_path` accepts `sourceSelector` and `sinkSelector`. A selector can identify a current-analysis CPG node, a declared function parameter, or one explicit call argument.
+
+```json
+{
+  "sourceSelector": {
+    "functionName": "com.acme.UserController.find",
+    "parameterName": "userId"
+  },
+  "sinkSelector": {
+    "file": "src/main/java/com/acme/UserDao.java",
+    "line": 42,
+    "callName": "executeQuery",
+    "argumentIndex": 0
+  }
+}
+```
+
+The examples above are the arguments to `reason_trace_taint_path`. For a query, put either selector object under `selector` and choose `direction` and `maxNodes` as needed.
+
+| Select | Fields |
+| --- | --- |
+| Exact node | `nodeId` from the current analysis. |
+| Node at source location | `file` and `line`. This returns candidates if several nodes start on the line. |
+| Function parameter | `parameterName` or zero-based `parameterIndex`, plus `functionName`, `functionId`, or declaration `file` and `line`. |
+| Call argument | Zero-based `argumentIndex`, plus `callName`, `callId`, or call-site `file` and `line`. A receiver is not an explicit argument. |
+
+Names may be fully qualified or simple. When a name or location matches several functions or calls, the tool returns a JSON object with `status: "ambiguous"`, `endpoint`, a bounded `candidates` list, `totalCandidates`, and `truncated`. Each candidate includes its current-analysis ID, code, location, graph edge counts, and parameter or argument count where relevant. Select one by `functionId` or `callId`, or add a file and declaration or call-site line. Invalid or missing selections return structured `invalid` or `not_found` results with available parameter or argument positions when possible. IDs expire when `reason_analyze_project` runs again.
+
+The existing file/line and node-ID fields remain available. They now use the same structured resolution, including ambiguity responses. A trace can mix an exact selector on one endpoint with a legacy location on the other. `findingId` remains a shortcut for replaying a catalog scan finding and cannot be combined with explicit endpoints.
+
+An argument selector chooses the value passed into a call, not the whole call node. For example, in `cursor.execute(query_text, bound_values)`, argument 0 is the SQL text and argument 1 is the bound-values tuple. The labeled benchmark's parameterized Python case has a data-flow path into argument 1 but no path into argument 0. The current catalog scan still reports that case; the precise trace lets an agent verify which argument receives user data. As with all graph queries, an absent path describes the current CPG model and does not prove runtime impossibility.
