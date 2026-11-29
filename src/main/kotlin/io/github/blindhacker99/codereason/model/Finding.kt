@@ -35,6 +35,12 @@ data class ScanSummary(
     val returnedFindings: Int = totalFindings,
     val status: String = "observed_findings",
     val infeasibleConstantBranchPathsSuppressed: Int = 0,
+    val inferredCallContextPathsSuppressed: Int = 0,
+    val clearedStringBuilderPathsSuppressed: Int = 0,
+    val distinctMapKeyPathsSuppressed: Int = 0,
+    val localAlternativeQueriesAttempted: Int = 0,
+    val localAlternativePathsRecovered: Int = 0,
+    val localAlternativeQueriesSkippedByBudget: Int = 0,
 )
 
 @Serializable

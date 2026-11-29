@@ -19,10 +19,18 @@ fun addJavaBinaryTransformSummaries(result: TranslationResult): JavaBinaryTransf
         val input: Node = when {
             call is MemberCall && call.name.toString() == "java.lang.String.getBytes" &&
                 call.arguments.isEmpty() -> call.base as? Node ?: continue
+            call is MemberCall && call.name.toString() == "java.lang.String.substring" &&
+                call.arguments.size in 1..2 -> call.base as? Node ?: continue
+            call is MemberCall && call.name.toString() == "java.lang.String.split" &&
+                call.arguments.size in 1..2 -> call.base as? Node ?: continue
+            call is MemberCall && call.name.toString() == "java.lang.String.toCharArray" &&
+                call.arguments.isEmpty() -> call.base as? Node ?: continue
             call.code?.trimStart()?.startsWith("org.apache.commons.codec.binary.Base64.encodeBase64(") == true &&
                 call.arguments.size == 1 -> call.arguments[0]
             call.code?.trimStart()?.startsWith("org.apache.commons.codec.binary.Base64.decodeBase64(") == true &&
                 call.arguments.size == 1 -> call.arguments[0]
+            call.name.toString() == "java.net.URLDecoder.decode" && call.arguments.size == 2 ->
+                call.arguments[0]
             call is Construction && call.type.name.toString() == "java.lang.String" &&
                 call.arguments.size == 1 -> call.arguments[0]
             else -> continue
