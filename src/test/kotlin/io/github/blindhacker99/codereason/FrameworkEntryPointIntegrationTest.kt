@@ -55,6 +55,8 @@ class FrameworkEntryPointIntegrationTest {
             assertEquals("GET", fastapi.httpMethod)
             assertEquals("path", fastapi.parameters.single().source)
             assertEquals("POST", named("fastapi_create").httpMethod)
+            assertEquals("/api/v1/create", named("fastapi_create").route)
+            assertEquals("/api/items/{item_id}", named("router_item").route)
             assertEquals("PUT,PATCH", named("fastapi_multi").httpMethod)
 
             assertEquals("django", named("dashboard").framework)
