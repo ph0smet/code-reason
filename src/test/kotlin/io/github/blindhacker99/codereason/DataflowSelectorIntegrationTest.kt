@@ -5,6 +5,7 @@ import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
 import de.fraunhofer.aisec.cpg.graph.calls
 import io.github.blindhacker99.codereason.tools.DataflowSelector
 import io.github.blindhacker99.codereason.tools.resolveDataflowSelector
+import io.github.blindhacker99.codereason.tools.sourceAnchorId
 import io.github.blindhacker99.codereason.tools.traceAndBuildChain
 import java.io.File
 import kotlin.test.Test
@@ -16,6 +17,38 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class DataflowSelectorIntegrationTest {
+    @Test
+    fun `source anchors resolve unchanged Java and Python values after reanalysis`() {
+        val root = File("src/test/resources/fixtures/selectors").canonicalFile
+        val sources = root.walkTopDown().filter { it.isFile && it.extension in setOf("java", "py") }
+            .sortedBy { it.path }.toList()
+        fun analyzeAndSelect(previousAnchors: Pair<String, String>?): Pair<String, String> {
+            val analysis = analyzeProjectSources(sources, root)
+            try {
+                val result = analysis.result
+                val java = assertNotNull(resolveDataflowSelector(result, DataflowSelector(
+                    functionName = "benchmark.selectors.SelectorCases.relay", parameterName = "input"
+                ), "source").node)
+                val python = assertNotNull(resolveDataflowSelector(result, DataflowSelector(
+                    file = "selector_cases.py", line = 5, callName = "consume", argumentIndex = 1
+                ), "sink").node)
+                val javaAnchor = assertNotNull(sourceAnchorId(java))
+                val pythonAnchor = assertNotNull(sourceAnchorId(python))
+                assertEquals(java.id, resolveDataflowSelector(result,
+                    DataflowSelector(sourceAnchorId = previousAnchors?.first ?: javaAnchor), "source").node?.id)
+                assertEquals(python.id, resolveDataflowSelector(result,
+                    DataflowSelector(sourceAnchorId = previousAnchors?.second ?: pythonAnchor), "sink").node?.id)
+                assertEquals("invalid", resolveDataflowSelector(result,
+                    DataflowSelector(sourceAnchorId = javaAnchor, nodeId = java.id.toString()), "source").issue?.status)
+                return javaAnchor to pythonAnchor
+            } finally {
+                analysis.context.executedFrontends.forEach { it.cleanup() }
+            }
+        }
+        val firstAnchors = analyzeAndSelect(null)
+        assertEquals(firstAnchors, analyzeAndSelect(firstAnchors))
+    }
+
     @Test
     fun `call argument selection distinguishes SQL text from bound values`() {
         val file = File("src/test/resources/benchmark/cases/python_parameterized_sqli/app.py").canonicalFile

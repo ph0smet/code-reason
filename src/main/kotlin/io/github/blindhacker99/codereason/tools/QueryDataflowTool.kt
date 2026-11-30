@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class QueryDataflowPayload(
-    @Description("Precise value selector: nodeId or file+line, function parameter, or call argument. Prefer this over legacy fields.")
+    @Description("Precise value selector: sourceAnchorId, current-analysis nodeId, file+line, function parameter, or call argument. Prefer this over legacy fields.")
     val selector: DataflowSelector? = null,
     @Description("File path (or suffix) of the starting node.")
     val file: String? = null,
@@ -29,6 +29,7 @@ data class QueryDataflowPayload(
 @Serializable
 data class DataflowNodeInfo(
     val nodeId: String,
+    val sourceAnchorId: String?,
     val nodeType: String?,
     val code: String?,
     val file: String?,
@@ -58,7 +59,7 @@ fun Server.addQueryDataflowTool() {
                 "via DFG edges in the specified direction. Use forward to see where data flows to " +
                 "(e.g., from a source). Use backward to see where data comes from (e.g., into a sink). " +
                 "Returns from inferred library bodies into unrelated concrete functions are excluded and reported as gaps. " +
-                "Use selector to choose a function parameter or indexed call argument directly. Ambiguous selectors return JSON candidates. " +
+                "Use selector for a sourceAnchorId, function parameter, or indexed call argument. Ambiguous selectors return JSON candidates. " +
                 "Requires reason_analyze_project first. " +
                 "A finished traversal describes the current CPG graph, not proof that an unmodeled flow is impossible.",
     ) { payload ->
@@ -108,6 +109,7 @@ fun Server.addQueryDataflowTool() {
 private fun nodeToInfo(node: Node): DataflowNodeInfo {
     return DataflowNodeInfo(
         nodeId = node.id.toString(),
+        sourceAnchorId = sourceAnchorId(node),
         nodeType = node::class.simpleName,
         code = node.code?.take(100),
         file = node.location?.artifactLocation?.fileName,

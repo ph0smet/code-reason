@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DataflowSelector(
     val nodeId: String? = null,
+    val sourceAnchorId: String? = null,
     val file: String? = null,
     val line: Int? = null,
     val functionName: String? = null,
@@ -27,6 +28,7 @@ data class DataflowSelector(
 @Serializable
 data class DataflowSelectionCandidate(
     val nodeId: String,
+    val sourceAnchorId: String?,
     val kind: String,
     val name: String?,
     val code: String?,
@@ -73,6 +75,13 @@ internal fun resolveDataflowSelector(
         if (nodes.isEmpty()) return issue("not_found", "No matching $kind found in the current analysis")
         if (nodes.size > 1) return issue("ambiguous", "${nodes.size} matching $kind nodes; select a nodeId", nodes.map { candidate(it, kind) })
         return DataflowSelection(nodes.single(), null)
+    }
+
+    if (selector.sourceAnchorId != null) {
+        if (selector.sourceAnchorId.isBlank() || selector.copy(sourceAnchorId = null) != DataflowSelector()) {
+            return issue("invalid", "Use a nonblank sourceAnchorId by itself")
+        }
+        return choose(result.nodes.filter { sourceAnchorId(it) == selector.sourceAnchorId }, "node")
     }
 
     val wantsParameter = selector.parameterName != null || selector.parameterIndex != null
@@ -157,6 +166,7 @@ private fun candidate(
     argumentCount: Int? = null,
 ): DataflowSelectionCandidate = DataflowSelectionCandidate(
     nodeId = node.id.toString(),
+    sourceAnchorId = sourceAnchorId(node),
     kind = kind,
     name = when (node) {
         is Function -> node.name.toString()

@@ -1,6 +1,6 @@
 # Precise data-flow selectors
 
-`reason_query_dataflow` accepts a `selector` for its starting value. `reason_trace_taint_path` accepts `sourceSelector` and `sinkSelector`. A selector can identify a current-analysis CPG node, a declared function parameter, or one explicit call argument.
+`reason_query_dataflow` accepts a `selector` for its starting value. `reason_trace_taint_path` accepts `sourceSelector` and `sinkSelector`. A selector can identify a source-anchored node, a current-analysis CPG node, a declared function parameter, or one explicit call argument.
 
 ```json
 {
@@ -21,12 +21,15 @@ The examples above are the arguments to `reason_trace_taint_path`. For a query, 
 
 | Select | Fields |
 | --- | --- |
+| Source-backed node across reanalysis | `sourceAnchorId` from `reason_resolve_location`, a query result, or an ambiguity candidate. Use it by itself. |
 | Exact node | `nodeId` from the current analysis. |
 | Node at source location | `file` and `line`. This returns candidates if several nodes start on the line. |
 | Function parameter | `parameterName` or zero-based `parameterIndex`, plus `functionName`, `functionId`, or declaration `file` and `line`. |
 | Call argument | Zero-based `argumentIndex`, plus `callName`, `callId`, or call-site `file` and `line`. A receiver is not an explicit argument. |
 
-Names may be fully qualified or simple. When a name or location matches several functions or calls, the tool returns a JSON object with `status: "ambiguous"`, `endpoint`, a bounded `candidates` list, `totalCandidates`, and `truncated`. Each candidate includes its current-analysis ID, code, location, graph edge counts, and parameter or argument count where relevant. Select one by `functionId` or `callId`, or add a file and declaration or call-site line. Invalid or missing selections return structured `invalid` or `not_found` results with available parameter or argument positions when possible. IDs expire when `reason_analyze_project` runs again.
+Names may be fully qualified or simple. When a name or location matches several functions or calls, the tool returns a JSON object with `status: "ambiguous"`, `endpoint`, a bounded `candidates` list, `totalCandidates`, and `truncated`. Each candidate includes its current-analysis ID, source anchor when available, code, location, graph edge counts, and parameter or argument count where relevant. Select one by `functionId` or `callId`, or add a file and declaration or call-site line. Invalid or missing selections return structured `invalid` or `not_found` results with available parameter or argument positions when possible. CPG `nodeId`, `functionId`, and `callId` expire when `reason_analyze_project` runs again.
+
+`sourceAnchorId` is a deterministic fingerprint of the CPG node's source file path, start and end coordinates, node type, and full source code. It survives reanalysis of unchanged source at the same checkout with the same CPG frontend. It changes after relevant source edits or path changes; it is not a durable identity across moved checkouts or CPG upgrades. Nodes without source locations have no anchor. If two nodes share the same fingerprint, selection returns structured `ambiguous` candidates rather than guessing; use a current-analysis `nodeId` for that case. A missing anchor returns `not_found`, so an agent can re-resolve the source location after edits.
 
 The existing file/line and node-ID fields remain available. They now use the same structured resolution, including ambiguity responses. A trace can mix an exact selector on one endpoint with a legacy location on the other. `findingId` remains a shortcut for replaying a catalog scan finding and cannot be combined with explicit endpoints.
 
