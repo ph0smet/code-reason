@@ -11,6 +11,7 @@ import de.fraunhofer.aisec.cpg.graph.expressions.Return
 import de.fraunhofer.aisec.cpg.graph.expressions.MemberCall
 import de.fraunhofer.aisec.cpg.graph.expressions.Reference
 import de.fraunhofer.aisec.cpg.graph.expressions.Literal
+import de.fraunhofer.aisec.cpg.graph.expressions.Subscription
 import de.fraunhofer.aisec.cpg.query.QueryTree
 import de.fraunhofer.aisec.cpg.query.dataFlow
 import de.fraunhofer.aisec.cpg.query.May
@@ -213,8 +214,15 @@ class TaintAnalyzer(private val result: TranslationResult) {
             fun inLanguage(node: Node) = node.location?.artifactLocation?.fileName?.endsWith(extension) == true
             when (spec.kind) {
                 TaintKind.SOURCE -> {
-                    result.calls.filter(::inLanguage).forEach { call ->
-                        add(call, spec, matchCallScore(call, spec))
+                    if (spec.fqn != "flask.request.form.__getitem__") {
+                        result.calls.filter(::inLanguage).forEach { call ->
+                            add(call, spec, matchCallScore(call, spec))
+                        }
+                    }
+                    if (spec.fqn == "flask.request.form.__getitem__") {
+                        result.nodes.filterIsInstance<Subscription>().filter(::inLanguage)
+                            .filter { it.access == AccessValues.READ && it.arrayExpression.code == "request.form" }
+                            .forEach { add(it, spec, 90) }
                     }
                     result.functions.filter(::inLanguage).forEach { func ->
                         func.parameters.forEach { param ->

@@ -47,6 +47,8 @@ class FrameworkEntryPointIntegrationTest {
             assertEquals("GET,POST", flask.httpMethod)
             assertEquals("/hello", flask.route)
             assertEquals("flask", named("flask_blue").framework)
+            assertEquals("/api/blue", named("flask_blue").route)
+            assertEquals("/mounted/child", named("flask_mounted").route)
 
             val fastapi = named("fastapi_item")
             assertEquals("fastapi", fastapi.framework)

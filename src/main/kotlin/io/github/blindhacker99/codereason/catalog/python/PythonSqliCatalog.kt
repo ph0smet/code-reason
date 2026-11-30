@@ -14,6 +14,7 @@ object PythonSqliCatalog : SourceSinkCatalog {
             TaintSpec(SQLI, PYTHON, "flask.request.args.get", SOURCE, "Flask query parameter"),
             TaintSpec(SQLI, PYTHON, "flask.request.args.getlist", SOURCE, "Flask query parameter values"),
             TaintSpec(SQLI, PYTHON, "flask.request.form.get", SOURCE, "Flask form data"),
+            TaintSpec(SQLI, PYTHON, "flask.request.form.__getitem__", SOURCE, "Flask form subscript"),
             TaintSpec(SQLI, PYTHON, "flask.request.values.get", SOURCE, "Flask combined params"),
             TaintSpec(SQLI, PYTHON, "flask.request.headers.get", SOURCE, "Flask request header"),
             TaintSpec(SQLI, PYTHON, "flask.request.headers.getlist", SOURCE, "Flask request headers"),

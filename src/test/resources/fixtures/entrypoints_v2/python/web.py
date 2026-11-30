@@ -2,7 +2,10 @@ from flask import Flask, Blueprint
 from fastapi import FastAPI, APIRouter
 
 flask_app = Flask(__name__)
-blueprint = Blueprint("api", __name__)
+blueprint = Blueprint("api", __name__, url_prefix="/api")
+flask_app.register_blueprint(blueprint)
+mounted = Blueprint("mounted", __name__, url_prefix="/constructor")
+flask_app.register_blueprint(mounted, url_prefix="/mounted")
 api = FastAPI()
 router = APIRouter(prefix="/v1")
 
@@ -13,6 +16,10 @@ def flask_hello():
 @blueprint.route("/blue")
 def flask_blue():
     return "blue"
+
+@mounted.route("/child")
+def flask_mounted():
+    return "mounted"
 
 @api.get("/items/{id}")
 def fastapi_item(id: str):

@@ -4,8 +4,11 @@ import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.declarations.Method
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
+import de.fraunhofer.aisec.cpg.graph.declarations.Variable
 import de.fraunhofer.aisec.cpg.graph.functions
 import de.fraunhofer.aisec.cpg.graph.calls
+import de.fraunhofer.aisec.cpg.graph.nodes
+import java.io.File
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -46,9 +49,50 @@ private data class CodeAnnotation(val name: String, val arguments: String?) {
 }
 
 class EntryPointFinder(private val result: TranslationResult) {
+    private data class BlueprintRef(val file: String, val variable: String)
     private val pythonConstructors = result.calls.map { it.name.toString() }.toSet()
     private val hasFlask = pythonConstructors.any { it.endsWith(".Flask") || it.endsWith(".Blueprint") }
     private val hasFastApi = pythonConstructors.any { it.endsWith(".FastAPI") || it.endsWith(".APIRouter") }
+    private val registeredBlueprintPrefixes: Map<BlueprintRef, String?> by lazy {
+        val declarations = result.nodes.filterIsInstance<Variable>()
+        val blueprintCandidates = result.calls.filter { it.name.localName == "Blueprint" }.mapNotNull { call ->
+            val file = call.location?.artifactLocation?.fileName ?: return@mapNotNull null
+            val line = call.location?.region?.startLine ?: return@mapNotNull null
+            val variable = declarations.singleOrNull { declaration ->
+                declaration.location?.artifactLocation?.fileName == file &&
+                    declaration.location?.region?.startLine == line
+            } ?: return@mapNotNull null
+            BlueprintRef(file, variable.name.localName) to literalUrlPrefix(call.code)
+        }
+        val blueprints = blueprintCandidates.groupBy({ it.first }, { it.second })
+            .mapNotNull { (ref, prefixes) ->
+                if (prefixes.size == 1) ref to prefixes.single() else null
+            }.toMap()
+        val registrations = linkedMapOf<BlueprintRef, MutableList<String?>>()
+        result.calls.filter { it.name.localName == "register_blueprint" }.forEach { call ->
+            val registrationFile = call.location?.artifactLocation?.fileName ?: return@forEach
+            val argument = call.arguments.firstOrNull()?.code?.trim() ?: return@forEach
+            val parts = argument.split('.')
+            val candidates = blueprints.keys.filter { ref ->
+                when (parts.size) {
+                    1 -> ref.file == registrationFile && ref.variable == parts[0]
+                    2 -> File(ref.file).parent == File(registrationFile).parent &&
+                        File(ref.file).nameWithoutExtension == parts[0] && ref.variable == parts[1]
+                    else -> false
+                }
+            }
+            if (candidates.size != 1) return@forEach
+            val ref = candidates.single()
+            if (Regex("""\burl_prefix\s*=""").containsMatchIn(call.code.orEmpty()) &&
+                literalUrlPrefix(call.code) == null) return@forEach
+            registrations.getOrPut(ref) { mutableListOf() }.add(literalUrlPrefix(call.code) ?: blueprints[ref])
+        }
+        // One entry per function is currently representable; multiple registrations have
+        // different routes, so leave their prefix uncomposed rather than choose one.
+        registrations.mapNotNull { (ref, prefixes) ->
+            prefixes.singleOrNull()?.let { ref to it }
+        }.toMap()
+    }
 
     fun findEntryPoints(
         filter: String? = null,
@@ -171,7 +215,9 @@ class EntryPointFinder(private val result: TranslationResult) {
             val methods = annotation.members.firstOrNull { it.name.localName == "methods" }?.value?.code
                 ?.let(::parseHttpMethods)
             if (hasFlask && decorator == "route" && receiver.isNotEmpty()) {
-                return entry(func, "http_handler", "flask", methods ?: "GET", route)
+                val file = func.location?.artifactLocation?.fileName.orEmpty()
+                val prefix = registeredBlueprintPrefixes[BlueprintRef(file, receiver)]
+                return entry(func, "http_handler", "flask", methods ?: "GET", joinRoutes(prefix, route))
             }
             val verbs = setOf("get", "post", "put", "delete", "patch", "head", "options")
             if (hasFastApi && receiver.isNotEmpty() && (decorator in verbs || decorator == "api_route")) {
@@ -253,6 +299,10 @@ class EntryPointFinder(private val result: TranslationResult) {
         val parts = listOfNotNull(parent, child).map { it.trim('/') }.filter { it.isNotEmpty() }
         return if (parts.isEmpty()) "/" else "/" + parts.joinToString("/")
     }
+
+    private fun literalUrlPrefix(code: String?): String? =
+        Regex("""\burl_prefix\s*=\s*['\"]([^'\"]*)['\"]""")
+            .find(code.orEmpty())?.groupValues?.get(1)
 
     /** CPG's Java frontend currently retains annotation text in code but may leave annotations empty. */
     private fun javaAnnotations(code: String?): List<CodeAnnotation> {

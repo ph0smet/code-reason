@@ -53,6 +53,12 @@ jobs:
       - name: OWASP repository benchmark
         run: ./gradlew owaspBenchmark -PowaspBenchmarkPerLabel=10 --no-daemon
 
+      - name: Fetch pinned application sources
+        run: bash scripts/fetch-real-app-benchmarks.sh
+
+      - name: Real application task benchmark
+        run: ./gradlew realAppBenchmark --no-daemon
+
       - name: Upload benchmark report
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,4 +73,12 @@ jobs:
         with:
           name: code-reason-owasp-benchmark
           path: build/reports/owasp-benchmark/results.*
+          if-no-files-found: warn
+
+      - name: Upload real application benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reason-real-app-benchmark
+          path: build/reports/real-app-benchmark/results.*
           if-no-files-found: warn
