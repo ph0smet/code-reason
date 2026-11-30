@@ -26,9 +26,9 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class TraceTaintPathPayload(
-    @Description("Precise source selector: nodeId or file+line, function parameter, or call argument.")
+    @Description("Precise source selector: sourceAnchorId, current-analysis nodeId, file+line, function parameter, or call argument.")
     val sourceSelector: DataflowSelector? = null,
-    @Description("Precise sink selector: nodeId or file+line, function parameter, or call argument.")
+    @Description("Precise sink selector: sourceAnchorId, current-analysis nodeId, file+line, function parameter, or call argument.")
     val sinkSelector: DataflowSelector? = null,
     @Description("Source file path (e.g. src/main/java/com/example/Foo.java). Required with sourceLine, sinkFile, sinkLine.")
     val sourceFile: String? = null,
@@ -52,7 +52,7 @@ fun Server.addTraceTaintPathTool() {
         description =
             "Trace the data-flow path between any two points in the code, returning every " +
                 "intermediate step with code context. Use sourceSelector and sinkSelector for precise " +
-                "function parameters, indexed call arguments, source locations, or exact node IDs. " +
+                "function parameters, indexed call arguments, reusable source anchors, source locations, or exact node IDs. " +
                 "Ambiguous selectors return structured JSON candidates. Use this whenever you know where " +
                 "tainted data enters and where it is consumed, even if reason_scan_injections did " +
                 "not flag the flow. As a shortcut, pass findingId to replay a scanner-reported " +

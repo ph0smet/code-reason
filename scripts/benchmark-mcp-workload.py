@@ -220,7 +220,10 @@ def run(args):
                               "minMs": resolver_measurement["wallMs"],
                               "maxMs": resolver_measurement["wallMs"],
                               "outcome": {"candidates": len(candidates)}})
-                source_selector = {"nodeId": matching[0]["nodeId"]}
+                source_anchor = matching[0].get("sourceAnchorId")
+                if not source_anchor:
+                    raise RuntimeError("Labeled Flask form subscript has no source anchor")
+                source_selector = {"sourceAnchorId": source_anchor}
                 sink_selector = {"file": "auth.py", "line": 66,
                                  "callName": "execute", "argumentIndex": 1}
                 step("query form to SQL values", "reason_query_dataflow",

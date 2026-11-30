@@ -16,6 +16,7 @@ data class ResolveLocationPayload(
 @Serializable
 data class LocationCandidate(
     val nodeId: String,
+    val sourceAnchorId: String?,
     val nodeType: String?,
     val code: String?,
     val file: String?,
@@ -34,15 +35,16 @@ data class ResolveLocationResult(
 fun Server.addResolveLocationTool() {
     addTool<ResolveLocationPayload>(
         name = "reason_resolve_location",
-        description = "List all CPG nodes at a file and line with their current-analysis IDs and data-flow edge counts. " +
-            "Use an exact nodeId in reason_query_dataflow or reason_trace_taint_path when a line contains multiple nodes. " +
-            "IDs are valid only until the next reason_analyze_project call.",
+        description = "List all CPG nodes at a file and line with current-analysis IDs, reusable source anchors, and data-flow edge counts. " +
+            "Use sourceAnchorId in reason_query_dataflow or reason_trace_taint_path across reanalysis of unchanged source. " +
+            "Node IDs expire at the next reason_analyze_project call; colliding source anchors remain ambiguous.",
     ) { payload ->
         require(payload.line > 0) { "line must be positive" }
         val candidates = candidateNodesAtLocation(requireAnalysisResult(), payload.file, payload.line)
             .map { node ->
                 LocationCandidate(
                     nodeId = node.id.toString(),
+                    sourceAnchorId = sourceAnchorId(node),
                     nodeType = node::class.simpleName,
                     code = node.code?.take(160),
                     file = node.location?.artifactLocation?.fileName,
