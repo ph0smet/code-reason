@@ -59,6 +59,11 @@ jobs:
       - name: Real application task benchmark
         run: ./gradlew realAppBenchmark --no-daemon
 
+      - name: MCP stdio workload benchmark
+        run: |
+          ./gradlew installDist --no-daemon
+          python3 scripts/benchmark-mcp-workload.py --repeats 5
+
       - name: Upload benchmark report
         if: always()
         uses: actions/upload-artifact@v4
@@ -81,4 +86,12 @@ jobs:
         with:
           name: code-reason-real-app-benchmark
           path: build/reports/real-app-benchmark/results.*
+          if-no-files-found: warn
+
+      - name: Upload MCP workload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reason-mcp-workload
+          path: build/reports/mcp-workload/results.*
           if-no-files-found: warn
