@@ -23,6 +23,10 @@ Thumbs.db
 *.kotlin_module
 .kotlin/
 
+# Python benchmark harness
+__pycache__/
+*.pyc
+
 # Local config
 local.properties
 

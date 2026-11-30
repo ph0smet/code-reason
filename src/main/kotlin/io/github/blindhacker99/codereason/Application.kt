@@ -75,13 +75,20 @@ fun main(args: Array<String>) {
 }
 
 fun runMcpServerUsingStdio() {
-    val server = configureServer()
-    val transport =
-        StdioServerTransport(System.`in`.asSource().buffered(), System.out.asSink().buffered())
-    runBlocking {
-        val job = Job()
-        server.onClose { job.complete() }
-        server.createSession(transport)
-        job.join()
+    // MCP owns stdout. CPG and dependency diagnostics must not corrupt its JSON-RPC stream.
+    val protocolOutput = System.out
+    System.setOut(System.err)
+    try {
+        val server = configureServer()
+        val transport =
+            StdioServerTransport(System.`in`.asSource().buffered(), protocolOutput.asSink().buffered())
+        runBlocking {
+            val job = Job()
+            server.onClose { job.complete() }
+            server.createSession(transport)
+            job.join()
+        }
+    } finally {
+        System.setOut(protocolOutput)
     }
 }
