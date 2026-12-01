@@ -112,7 +112,7 @@ Integration tests run the full pipeline against small Java and Python fixtures.
 
 Framework handler detection and exact project overrides are described in [docs/entrypoints.md](docs/entrypoints.md).
 
-For Java and Python correctness and latency measurements, run the curated [labeled benchmark](docs/benchmark.md), the revision-pinned [OWASP repository benchmark](docs/owasp-benchmark.md), and the [Spring PetClinic and Flaskr task benchmark](docs/real-app-benchmark.md). The [MCP stdio workload](docs/mcp-workload-benchmark.md) also measures the installed server's analysis and query round trips, including response bytes. CI publishes all four reports. Catalog scan findings should still be verified with the graph query tools.
+For Java and Python correctness and latency measurements, run the curated [labeled benchmark](docs/benchmark.md), the revision-pinned [OWASP repository benchmark](docs/owasp-benchmark.md), and the [PetClinic, Flaskr and FastAPI task benchmark](docs/real-app-benchmark.md). The [MCP stdio workload](docs/mcp-workload-benchmark.md) also measures the installed server's analysis and query round trips, including response bytes. CI publishes the benchmark artifacts. Catalog scan findings should still be verified with the graph query tools.
 
 `reason_scan_injections` returns at most 50 findings by default. Use `limit` (1-100) and `nextCursor` to page through results. Finding IDs remain stable across repeated analysis of the same checkout when source and sink coordinates and code are unchanged. The first page includes catalog match locations and unresolved or inferred call examples. `reason_trace_taint_path` includes a CPG edge record for each path step, with function-summary and inferred-node markers; its coverage and limitation fields distinguish observed graph evidence from unsupported behavior. CPG node IDs remain valid only for the current analysis; [source anchors](docs/dataflow-selectors.md) can select unchanged source-backed nodes after reanalysis. See [scan coverage and evidence](docs/scan-evidence.md) for the response fields and statuses.
 
@@ -165,3 +165,5 @@ Apache 2.0. See [`LICENSE`](./LICENSE).
 Built on [Fraunhofer AISEC's Code Property Graph](https://github.com/Fraunhofer-AISEC/cpg).
 
 Focused dispatch, callback, reflection and alias evaluations, explicit unknowns, and the independent analyzer comparison are in [docs/hard-semantics.md](docs/hard-semantics.md).
+
+The frozen three-application benchmark uses a Python 3.14 JEP bridge because the pinned FastAPI source uses 3.14 syntax; see [the source-version scope](docs/real-app-benchmark.md).

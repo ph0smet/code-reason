@@ -93,13 +93,14 @@ tasks.register<Test>("hardSemanticsBenchmark") {
 }
 
 tasks.register<Test>("realAppBenchmark") {
-    description = "Measure pinned Spring PetClinic and Flaskr application tasks"
+    description = "Measure pinned Spring PetClinic, Flaskr and FastAPI application tasks"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform()
     include("**/RealAppBenchmarkTest.class")
     maxHeapSize = "4g"
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
     systemProperty("realAppBenchmark.root", providers.gradleProperty("realAppBenchmarkRoot")
         .orElse(layout.buildDirectory.dir("real-app-benchmarks").map { it.asFile.absolutePath }).get())
