@@ -1,8 +1,9 @@
 package io.github.blindhacker99.codereason.analysis
 
 import de.fraunhofer.aisec.cpg.TranslationResult
-import de.fraunhofer.aisec.cpg.graph.Node
+import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
+import de.fraunhofer.aisec.cpg.graph.edges.flows.Dataflow
 import io.github.blindhacker99.codereason.model.AnalysisGap
 
 /** A bounded walk over existing edges. The optional endpoint adds a scoped reachability assessment. */
@@ -14,6 +15,7 @@ data class DataflowTraversalResult(
     val stoppedAtTruncated: Boolean = false,
     val witness: List<Node> = emptyList(),
     val assessment: QueryAssessment? = null,
+    val witnessEdges: List<Dataflow> = emptyList(),
 )
 
 /** Pass a result for the inferred-call guard; without one this walks the raw CPG DFG. */
@@ -28,6 +30,7 @@ fun traverseDataflow(
     require(direction == "forward" || direction == "backward") {
         "Direction must be 'forward' or 'backward'"
     }
+    val analysisDirection = if (direction == "forward") Forward(GraphToFollow.DFG) else Backward(GraphToFollow.DFG)
     val maxStates = (maxNodes.toLong() * 8).coerceIn(1_000, 80_000).toInt()
     val maxEdges = maxStates * 8
     // Use the raw reverse graph: filtering this cone could hide precisely the uncertain
@@ -53,6 +56,7 @@ fun traverseDataflow(
     val filter = result?.let(::InferredCallContext)
     val first = Visit(start, filter?.advance(InferredCallContext.State(), start))
     val parents = linkedMapOf<Visit, Visit?>(first to null)
+    val parentEdges = linkedMapOf<Visit, Dataflow>()
     val queue = ArrayDeque<Visit>()
     queue.add(first)
     val reachable = linkedSetOf<Node>()
@@ -84,6 +88,7 @@ fun traverseDataflow(
         }
     }
     var witness: List<Node> = emptyList()
+    var witnessEdges: List<Dataflow> = emptyList()
     var suppressed = 0
     var visitedStates = 0
     var exploredEdges = 0
@@ -94,7 +99,9 @@ fun traverseDataflow(
         visitedStates++
         if (current != start) reachable.add(current)
         if (current == target && witness.isEmpty()) {
-            witness = generateSequence(visit) { parents[it] }.map { it.node }.toList().asReversed()
+            val chain = generateSequence(visit) { parents[it] }.toList().asReversed()
+            witness = chain.map { it.node }
+            witnessEdges = chain.drop(1).map { parentEdges.getValue(it) }
         }
         val neighbors = if (direction == "forward") current.nextDFG else current.prevDFG
         // Preserve the untargeted traversal's legacy dead-end diagnostics. Endpoint
@@ -102,25 +109,29 @@ fun traverseDataflow(
         if (target != null || (neighbors.isEmpty() && direction == "forward")) {
             classifyGap(current)?.let { addGap(it, current) }
         }
-        for (neighbor in neighbors) {
+        val edges = if (direction == "forward") current.nextDFGEdges else current.prevDFGEdges
+        for (edge in edges) {
             if (exploredEdges++ >= maxEdges) break
-            val nextContext = if (filter != null && context != null) filter.advance(context, neighbor) else context
+            val neighbor = analysisDirection.unwrapNextStepFromEdge(edge)
+            val nextContext = if (filter != null && context != null) filter.advanceEdge(context, current, edge, analysisDirection) else context
             if (filter != null && nextContext == null) {
                 suppressed++
-                addGap(gapAt(neighbor, "INFERRED_CALL_CONTEXT_MISMATCH"), neighbor)
+                addGap(gapAt(neighbor, filter.lastRejectionReason ?: "INFERRED_CALL_CONTEXT_MISMATCH"), neighbor)
                 continue
             }
             val next = Visit(neighbor, nextContext)
             if (next !in parents) {
                 if (parents.size >= maxStates) { stateLimit = true; continue }
                 parents[next] = visit
+                parentEdges[next] = edge
                 queue.add(next)
             }
         }
     }
-    val truncated = queue.isNotEmpty() || stateLimit || exploredEdges >= maxEdges
+    val truncated = queue.isNotEmpty() || stateLimit || exploredEdges >= maxEdges || filter?.callDepthLimited == true
     val budgets = listOf(
         QueryBudget("reachable_nodes", maxNodes, reachable.size, truncated && reachable.size >= maxNodes),
+        QueryBudget("call_context_depth", filter?.maxCallDepth ?: 64, filter?.maxObservedCallDepth ?: 0, filter?.callDepthLimited == true),
         QueryBudget("context_states", maxStates, visitedStates, stateLimit || (truncated && visitedStates >= maxStates)),
         QueryBudget("forward_edges", maxEdges, exploredEdges, exploredEdges >= maxEdges),
         QueryBudget("target_cone_nodes", maxStates, targetCone.size, reverseTruncated && targetCone.size >= maxStates),
@@ -133,8 +144,8 @@ fun traverseDataflow(
         suppressed, gapsTruncated || incidentalTruncated, witness,
         target?.let { assessment("cpg_dfg_$direction", listOf(start), it, witness,
             relevant.values.toList(), incidental.values.toList(), budgets,
-            listOf(if (result != null) "Inferred library returns into unrelated concrete callers are excluded by code-reason's context guard."
-                else "Raw CPG data-flow edges are traversed without code-reason's inferred-call guard.")) })
+            listOf(if (result != null) "Callsite push/pop contexts on CPG edges are honored, with a conservative inferred-caller guard when context is missing."
+                else "Raw CPG data-flow edges are traversed without code-reason's inferred-call guard.")) }, witnessEdges)
 }
 
 private fun classifyGap(node: Node): AnalysisGap? {
