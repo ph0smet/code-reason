@@ -75,8 +75,21 @@ tasks.test {
     exclude("**/LabeledBenchmarkTest.class")
     exclude("**/OwaspRepositoryBenchmarkTest.class")
     exclude("**/RealAppBenchmarkTest.class")
+    exclude("**/HardSemanticsBenchmarkTest.class")
     maxHeapSize = "4g"
     jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+}
+
+tasks.register<Test>("hardSemanticsBenchmark") {
+    description = "Measure focused dispatch, callback, reflection and alias cases"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    include("**/HardSemanticsBenchmarkTest.class")
+    maxHeapSize = "4g"
+    jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
+    outputs.upToDateWhen { false }
 }
 
 tasks.register<Test>("realAppBenchmark") {

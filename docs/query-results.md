@@ -56,3 +56,5 @@ The five-sample local MCP run also exercised both Flaskr endpoints: the bound-va
 The [inferred-return investigation](cpg-inferred-returns.md) subsequently added call-site context handling and a context-depth budget. The outcome cohort is unchanged; graph-resolution counts and times in newer artifacts reflect the stricter walk. The table above records the result-contract introduction, not a permanent performance baseline.
 
 Versioned library/collection evidence is listed in `modelsUsed` for actual witnesses; `modelsConsidered` records model references inspected in bounded cones. Dropping model-provenance diagnostics is reported as an answer-independent budget limit. Full dependency analysis can introduce additional source-located uncertainty and work limits; it does not guarantee every previously scoped negative remains a negative under the expanded graph. See [dependency context](dependency-context.md).
+
+Focused callback ownership, bodyless dispatch and local alias frontiers are documented in [hard-semantics.md](hard-semantics.md). Their unknowns retain source sites and work limits; visible local aliases do not imply general heap completeness.

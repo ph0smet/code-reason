@@ -28,6 +28,7 @@ data class ProjectAnalysis(
     val javaStringBuilderSummaryStats: JavaStringBuilderSummaryStats,
     val dependencyContext: DependencyContextReport,
     val libraryModels: List<LibraryModelApplication>,
+    val javaDispatchRefinement: JavaDispatchRefinementReport,
 )
 
 /** Shared production analysis configuration, also used by the labeled benchmark. */
@@ -62,6 +63,7 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File, dependencyOpt
 
     val context = TranslationContext(config)
     val result = TranslationManager.builder().config(config).build().analyze(context).get()
+    val dispatchRefinement = refineConcreteJavaDispatch(result)
     val summaryStats = addPythonListAppendSummaries(result)
     val javaSummaryStats = addJavaLocalListSummaries(result)
     val configSummaryStats = addPythonConfigParserSummaries(result)
@@ -79,5 +81,5 @@ fun analyzeProjectSources(sourceFiles: List<File>, topLevel: File, dependencyOpt
     return ProjectAnalysis(context, result, summaryStats, javaSummaryStats, configSummaryStats,
         forEachSummaryStats, mapSummaryStats, binaryTransformSummaryStats, switchSummaryStats,
         matchSummaryStats,
-        pythonListIndexStats, servletMapStats, processBuilderListStats, stringBuilderStats, dependencies.report, listOf(werkzeugModel))
+        pythonListIndexStats, servletMapStats, processBuilderListStats, stringBuilderStats, dependencies.report, listOf(werkzeugModel), dispatchRefinement)
 }

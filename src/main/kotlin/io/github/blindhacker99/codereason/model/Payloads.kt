@@ -6,6 +6,7 @@ import io.github.blindhacker99.codereason.analysis.DependencyContextOptions
 import io.github.blindhacker99.codereason.analysis.DependencyContextReport
 import io.github.blindhacker99.codereason.analysis.LibraryModelApplication
 import io.github.blindhacker99.codereason.analysis.SemanticModelDefinition
+import io.github.blindhacker99.codereason.analysis.JavaDispatchRefinementReport
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -82,4 +83,5 @@ data class AnalyzeProjectResult(
     val dependencyContext: DependencyContextReport? = null,
     val semanticModels: List<SemanticModelDefinition> = emptyList(),
     val libraryModels: List<LibraryModelApplication> = emptyList(),
+    val javaDispatchRefinement: JavaDispatchRefinementReport? = null,
 )

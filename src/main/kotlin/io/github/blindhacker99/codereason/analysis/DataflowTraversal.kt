@@ -74,14 +74,19 @@ fun traverseDataflow(
         if (target == null) return
         val call = node as? Call
         val relevance = when {
+            gap.relevance != null -> gap.relevance
             gap.nodeId in targetConeIds -> "ON_RAW_TARGET_CONE"
             call != null && hasUnboundedDynamicBoundary(call) -> "DYNAMIC_TARGET_NOT_BOUNDED"
             call != null && callbackMayEnter(call, targetFunctions) -> "CALLBACK_CANDIDATE_ON_TARGET_CONE"
+            call != null && gap.reason == "DECLARED_DISPATCH_WITHOUT_BODY" -> if (declaredDispatchMayEnter(call, targetFunctions))
+                "DECLARED_OVERRIDE_CANDIDATE_ON_TARGET_CONE" else null
             call != null && targetOwner != null && (targetOwner in call.invokes ||
                 call.name.localName == targetOwner.name.localName) -> "MISSING_BODY_MAY_ENTER_TARGET_FUNCTION"
             else -> null
         }
         val destination = if (relevance != null) relevant else incidental
+        if (relevance != null) incidental.remove(gap.nodeId)
+        else if (gap.nodeId in relevant) return
         if (gap.nodeId !in destination) {
             if (destination.size < 100) destination[gap.nodeId] = gap.copy(
                 relevance = relevance ?: "OUTSIDE_TARGET_CONE_UNDER_OPAQUE_EXTERNAL_SCOPE")
@@ -130,10 +135,19 @@ fun traverseDataflow(
         }
     }
     val truncated = queue.isNotEmpty() || stateLimit || exploredEdges >= maxEdges || filter?.callDepthLimited == true
+    val aliasFrontiers = if (target != null && result != null) {
+        val sourceCone = if (direction == "forward") reachable + start else targetCone
+        val sinkCone = if (direction == "forward") targetCone else reachable + start
+        localAliasFrontiers(sourceCone, sinkCone, maxStates).also { frontiers ->
+            frontiers.gaps.forEach { addGap(it, start) }
+        }
+    } else null
     val provenanceEdges = if (target != null) (reachable + targetCone + start).asSequence()
         .flatMap { it.nextDFGEdges.asSequence() }.take(maxEdges + 1).toList() else emptyList()
-    val consideredModels = provenanceEdges.take(maxEdges).flatMap(::modelsForEdge).distinct()
-    val budgets = listOf(
+    val consideredModels = (provenanceEdges.take(maxEdges).flatMap(::modelsForEdge) +
+        (reachable + targetCone + start).filterIsInstance<Call>().flatMap(::dispatchRefinementModels)).distinct()
+    val budgets = listOfNotNull(
+        aliasFrontiers?.budget,
         QueryBudget("model_provenance_edges", maxEdges, minOf(provenanceEdges.size, maxEdges), provenanceEdges.size > maxEdges, affectsAnswer = false),
         QueryBudget("reachable_nodes", maxNodes, reachable.size, truncated && reachable.size >= maxNodes),
         QueryBudget("call_context_depth", filter?.maxCallDepth ?: 64, filter?.maxObservedCallDepth ?: 0, filter?.callDepthLimited == true),
@@ -161,6 +175,7 @@ private fun classifyGap(node: Node): AnalysisGap? {
         hasDynamicOrCallbackBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
         call.invokes.isEmpty() -> "UNRESOLVED_CALL"
         call.invokes.all { it.isInferred } -> "INFERRED_CALL_WITHOUT_BODY"
+        hasDeclaredBodylessTarget(call) -> "DECLARED_DISPATCH_WITHOUT_BODY"
         else -> return null
     }
     return gapAt(call, reason)

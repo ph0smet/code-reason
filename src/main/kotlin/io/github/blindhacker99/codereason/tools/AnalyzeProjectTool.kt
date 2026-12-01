@@ -106,6 +106,7 @@ fun Server.addAnalyzeProjectTool() {
                 dependencyContext = analysis.dependencyContext,
                 semanticModels = semanticModelCatalog(),
                 libraryModels = analysis.libraryModels,
+                javaDispatchRefinement = analysis.javaDispatchRefinement,
             )
 
         CallToolResult(

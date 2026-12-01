@@ -40,7 +40,7 @@ fun addPythonLocalListIndexSummaries(result: TranslationResult): PythonLocalList
                 call.location?.region?.startLine?.let { it > startLine } == true &&
                 call.arguments.any { it is Reference && it.name.localName == name }
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
-        val stopLine = minOf(reassignment, escape)
+        val stopLine = minOf(reassignment, escape, firstLocalAliasEscapeLine(owner, name))
         if (stopLine != Int.MAX_VALUE) unsupported++
         val operations: List<Node> = (calls.filter { call ->
             nearestBlock(call) === block && call.location?.artifactLocation?.sourcePath == file &&

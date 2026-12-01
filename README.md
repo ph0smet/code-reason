@@ -163,3 +163,5 @@ Apache 2.0. See [`LICENSE`](./LICENSE).
 ## Acknowledgments
 
 Built on [Fraunhofer AISEC's Code Property Graph](https://github.com/Fraunhofer-AISEC/cpg).
+
+Focused dispatch, callback, reflection and alias evaluations, explicit unknowns, and the independent analyzer comparison are in [docs/hard-semantics.md](docs/hard-semantics.md).

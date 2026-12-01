@@ -44,7 +44,7 @@ fun addJavaLocalListSummaries(result: TranslationResult): JavaListSummaryStats {
                 enclosingFunction(call) == owner &&
                 call.arguments.any { argument -> argument is Reference && argument.name.localName == name }
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
-        val stopLine = minOf(reassignment, escape)
+        val stopLine = minOf(reassignment, escape, firstLocalAliasEscapeLine(owner, name))
         if (stopLine != Int.MAX_VALUE) unsupported++
         val operations = calls.filter { call ->
             call.location?.artifactLocation?.sourcePath == variable.location?.artifactLocation?.sourcePath &&

@@ -40,7 +40,7 @@ fun addPythonListAppendSummaries(result: TranslationResult): PythonListSummarySt
             it.location?.region?.startLine?.let { at -> at > line } == true &&
             reassignmentPattern.containsMatchIn(it.code.orEmpty()) }
             .mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
-        val stopLine = minOf(nextMutation, nextAssignment)
+        val stopLine = minOf(nextMutation, nextAssignment, firstLocalAliasEscapeLine(owner, name))
         val laterUses = references.asSequence().filter { reference ->
             reference != base && reference.name.localName == name &&
                 reference.location?.artifactLocation?.sourcePath == file &&
