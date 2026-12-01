@@ -23,6 +23,10 @@ data class SliceCallGraphPayload(
     @Description("forward for callees or backward for callers. Default: forward.") val direction: String? = null,
     @Description("Maximum call hops from the root, 0-30. Default: 4.") val maxDepth: Int? = null,
     @Description("Maximum functions including the root, 1-5000. Default: 100.") val maxFunctions: Int? = null,
+    @Description("Optional endpoint name for a target-specific assessment of a forward slice.") val targetFunctionName: String? = null,
+    @Description("Optional target declaration file, used with targetLine.") val targetFile: String? = null,
+    @Description("Optional target declaration line, used with targetFile.") val targetLine: Int? = null,
+    @Description("Optional exact target function ID.") val targetFunctionId: String? = null,
 )
 
 @Serializable
@@ -51,11 +55,15 @@ fun Server.addSliceCallGraphTool() {
     ) { payload ->
         val result = requireAnalysisResult()
         val root = resolveUniqueFunction(result, payload.functionName, payload.file, payload.line, payload.functionId)
+        val targetSpecified = listOf(payload.targetFunctionName, payload.targetFile, payload.targetFunctionId).any { it != null } || payload.targetLine != null
+        val target = if (targetSpecified) resolveUniqueFunction(result, payload.targetFunctionName,
+            payload.targetFile, payload.targetLine, payload.targetFunctionId) else null
         val slice = CallGraphNavigator(result).slice(
             root,
             (payload.direction ?: "forward").lowercase(),
             payload.maxDepth ?: 4,
             payload.maxFunctions ?: 100,
+            target,
         )
         CallToolResult(content = listOf(TextContent(Json.encodeToString(slice))))
     }

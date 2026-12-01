@@ -32,6 +32,7 @@ data class UnresolvedCall(
     val file: String?,
     val line: Int?,
     val reason: String,
+    val nodeId: String,
 )
 
 @Serializable
@@ -48,6 +49,7 @@ data class CallGraphSlice(
     val nodes: List<CallGraphSliceNode>,
     val unresolvedCalls: List<UnresolvedCall>,
     val truncated: Boolean,
+    val assessment: QueryAssessment? = null,
 )
 
 @Serializable
@@ -64,11 +66,12 @@ data class CallPaths(
     val unresolvedCalls: List<UnresolvedCall>,
     val truncated: Boolean,
     val status: String,
+    val assessment: QueryAssessment,
 )
 
 /** Bounded, source-located traversal of CPG call edges. No data-flow claim is implied. */
 class CallGraphNavigator(private val result: TranslationResult) {
-    fun slice(root: Function, direction: String, maxDepth: Int, maxFunctions: Int): CallGraphSlice {
+    fun slice(root: Function, direction: String, maxDepth: Int, maxFunctions: Int, target: Function? = null): CallGraphSlice {
         require(direction == "forward" || direction == "backward") { "direction must be forward or backward" }
         require(maxDepth in 0..30) { "maxDepth must be between 0 and 30" }
         require(maxFunctions in 1..5_000) { "maxFunctions must be between 1 and 5000" }
@@ -96,7 +99,18 @@ class CallGraphNavigator(private val result: TranslationResult) {
             }
         }
 
-        return CallGraphSlice(info(root), direction, seen.values.toList(), gaps.values.toList(), truncated)
+        require(target == null || direction == "forward") { "A target selector requires a forward slice" }
+        val endpointAssessment = target?.let {
+            val pathAnswer = paths(listOf(root), it, maxDepth, 1, (maxFunctions * 20).coerceAtMost(100_000)).assessment
+            val byId = seen.keys.associateBy { f -> f.id.toString() }
+            val witness = if (it in seen) generateSequence(it) { f ->
+                seen[f]?.via?.callerId?.let(byId::get)
+            }.toList().asReversed() else emptyList()
+            assessment("cpg_call_graph", listOf(root), it, witness,
+                pathAnswer.relevantGaps, pathAnswer.incidentalGaps,
+                pathAnswer.budgets + QueryBudget("slice_functions_or_depth", maxFunctions, seen.size, truncated))
+        }
+        return CallGraphSlice(info(root), direction, seen.values.toList(), gaps.values.toList(), truncated, endpointAssessment)
     }
 
     fun paths(
@@ -114,8 +128,11 @@ class CallGraphNavigator(private val result: TranslationResult) {
         val gaps = linkedMapOf<String, UnresolvedCall>()
         var exploredEdges = 0
         var truncated = false
+        var depthLimited = false
+        var maxDepthObserved = 0
 
         fun visit(current: Function, chain: List<Function>) {
+            maxDepthObserved = maxOf(maxDepthObserved, chain.size - 1)
             if (current == target) {
                 if (found.size < maxPaths) {
                     found.add(CallPath(chain.map(::info), chain.zipWithNext().map { (a, b) -> edge(a, b) }))
@@ -128,6 +145,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
                 if (callee in chain) continue
                 if (chain.size - 1 >= maxDepth || found.size >= maxPaths || exploredEdges >= maxExploredEdges) {
                     truncated = true
+                    if (chain.size - 1 >= maxDepth) depthLimited = true
                     continue
                 }
                 exploredEdges++
@@ -143,12 +161,53 @@ class CallGraphNavigator(private val result: TranslationResult) {
             }
             visit(source, listOf(source))
         }
-        val status = when {
-            found.isNotEmpty() -> "found"
-            truncated || gaps.isNotEmpty() -> "incomplete"
+        // Reverse call cone gives name candidates for unresolved calls. The answer is
+        // explicitly scoped to opaque external bodies, not arbitrary hidden callbacks.
+        val cone = linkedSetOf(target)
+        val queue = ArrayDeque<Function>()
+        queue.add(target)
+        var reverseEdges = 0
+        var reverseLimited = false
+        while (queue.isNotEmpty() && !reverseLimited) {
+            val current = queue.removeFirst()
+            for (caller in neighbors(current, "backward")) {
+                if (reverseEdges >= maxExploredEdges) { reverseLimited = true; break }
+                reverseEdges++
+                if (cone.add(caller)) queue.add(caller)
+            }
+        }
+        val coneNames = cone.map { it.name.localName }.toSet()
+        val callsById = result.calls.associateBy { it.id.toString() }
+        val relevant = mutableListOf<io.github.blindhacker99.codereason.model.AnalysisGap>()
+        val incidental = mutableListOf<io.github.blindhacker99.codereason.model.AnalysisGap>()
+        for (gap in gaps.values) {
+            val call = callsById[gap.nodeId] ?: continue
+            val relevance = when {
+                hasUnboundedDynamicBoundary(call) -> "DYNAMIC_TARGET_NOT_BOUNDED"
+                callbackMayEnter(call, cone) -> "CALLBACK_CANDIDATE_ON_TARGET_CONE"
+                call.name.localName in coneNames || call.invokes.any { it in cone } -> "CANDIDATE_ON_TARGET_CALL_CONE"
+                else -> null
+            }
+            val located = gapAt(call, gap.reason).copy(relevance = relevance ?:
+                "NO_TARGET_CANDIDATE_UNDER_OPAQUE_EXTERNAL_SCOPE")
+            if (relevance != null) relevant.add(located) else incidental.add(located)
+        }
+        val budgets = listOf(
+            QueryBudget("call_depth", maxDepth, maxDepthObserved, depthLimited),
+            QueryBudget("explored_call_edges", maxExploredEdges, exploredEdges, truncated && exploredEdges >= maxExploredEdges),
+            QueryBudget("returned_paths", maxPaths, found.size, truncated && found.size >= maxPaths),
+            QueryBudget("reverse_call_edges", maxExploredEdges, reverseEdges, reverseLimited),
+        )
+        val witness = found.firstOrNull()?.functions?.mapNotNull { f ->
+            result.functions.firstOrNull { it.id.toString() == f.nodeId }
+        }.orEmpty()
+        val answer = assessment("cpg_call_graph", uniqueSources, target, witness, relevant, incidental, budgets)
+        val status = when (answer.outcome) {
+            "witnessed_path" -> "found"
+            "unknown" -> "incomplete"
             else -> "not_found"
         }
-        return CallPaths(info(target), uniqueSources.map(::info), found, gaps.values.toList(), truncated, status)
+        return CallPaths(info(target), uniqueSources.map(::info), found, gaps.values.toList(), truncated, status, answer)
     }
 
     private fun neighbors(function: Function, direction: String): List<Function> =
@@ -171,6 +230,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
 
     private fun unresolved(owner: Function): List<UnresolvedCall> = owner.calls.mapNotNull { call ->
         val reason = when {
+            hasDynamicOrCallbackBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
             call.invokes.isEmpty() -> "NO_TARGET"
             call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"
             else -> return@mapNotNull null
@@ -181,6 +241,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
             file = call.location?.artifactLocation?.fileName,
             line = call.location?.region?.startLine,
             reason = reason,
+            nodeId = call.id.toString(),
         )
     }
 

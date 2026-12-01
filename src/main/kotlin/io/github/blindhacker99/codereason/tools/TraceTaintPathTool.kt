@@ -12,6 +12,9 @@ import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.ConfidenceScorer
 import io.github.blindhacker99.codereason.analysis.InferredCallContext
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.analysis.QueryBudget
+import io.github.blindhacker99.codereason.analysis.assessment
+import io.github.blindhacker99.codereason.analysis.gapAt
 import io.github.blindhacker99.codereason.catalog.TaintKind
 import io.github.blindhacker99.codereason.catalog.TaintSpec
 import io.github.blindhacker99.codereason.catalog.VulnClass
@@ -44,6 +47,10 @@ data class TraceTaintPathPayload(
     val sinkNodeId: String? = null,
     @Description("Optional shortcut: finding ID from a prior reason_scan_injections call. Use this only when replaying a scanner-reported finding; otherwise prefer source/sink coordinates.")
     val findingId: String? = null,
+    @Description("Maximum CPG query node visits, including a local retry. Default: 20000; range 1-100000.")
+    val maxQueryWork: Int? = null,
+    @Description("Maximum diagnostic DFG nodes. Default: 5000; range 1-10000.")
+    val maxDiagnosticNodes: Int? = null,
 )
 
 fun Server.addTraceTaintPathTool() {
@@ -60,6 +67,9 @@ fun Server.addTraceTaintPathTool() {
     ) { payload ->
         val result = requireAnalysisResult()
         val chainBuilder = EvidenceChainBuilder()
+        val queryWork = payload.maxQueryWork ?: 20_000
+        val diagnosticNodes = payload.maxDiagnosticNodes ?: 5_000
+        require(queryWork in 1..100_000 && diagnosticNodes in 1..10_000) { "Trace work limits are out of range" }
 
         if (payload.findingId != null) {
             require(payload.sourceSelector == null && payload.sinkSelector == null &&
@@ -76,7 +86,7 @@ fun Server.addTraceTaintPathTool() {
             val sinkNode = result.nodes.find { it.id.toString() == finding.sink.nodeId }
                 ?: throw IllegalStateException("Sink node no longer found: ${finding.sink.nodeId}")
 
-            val chain = traceAndBuildChain(sourceNode, sinkNode, finding.vulnClass, chainBuilder, result)
+            val chain = traceAndBuildChain(sourceNode, sinkNode, finding.vulnClass, chainBuilder, result, queryWork, diagnosticNodes)
             CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
 
         } else {
@@ -104,7 +114,7 @@ fun Server.addTraceTaintPathTool() {
             if (sink.issue != null) return@addTool CallToolResult(
                 content = listOf(TextContent(Json.encodeToString(sink.issue)))
             )
-            val chain = traceAndBuildChain(source.node!!, sink.node!!, "custom", chainBuilder, result)
+            val chain = traceAndBuildChain(source.node!!, sink.node!!, "custom", chainBuilder, result, queryWork, diagnosticNodes)
             CallToolResult(content = listOf(TextContent(Json.encodeToString(chain))))
         }
     }
@@ -116,12 +126,23 @@ internal fun traceAndBuildChain(
     vulnClass: String,
     chainBuilder: EvidenceChainBuilder,
     result: TranslationResult? = null,
+    maxQueryWork: Int = 20_000,
+    maxDiagnosticNodes: Int = 5_000,
 ): EvidenceChain {
+    require(maxQueryWork in 1..100_000 && maxDiagnosticNodes in 1..10_000)
+    var queryVisits = 0
+    var queryLimited = false
+    fun stopForWork(): Boolean {
+        if (queryVisits >= maxQueryWork) { queryLimited = true; return true }
+        queryVisits++
+        return false
+    }
     var queryResult = dataFlow(
         startNode = sourceNode,
         direction = Forward(GraphToFollow.DFG),
         type = May,
         scope = Interprocedural(),
+        earlyTermination = { stopForWork() },
         predicate = { it == sinkNode },
     )
 
@@ -137,7 +158,7 @@ internal fun traceAndBuildChain(
                 type = May,
                 scope = Interprocedural(),
                 earlyTermination = { candidate ->
-                    candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
+                    stopForWork() || candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
                 },
                 predicate = { it == sinkNode },
             )
@@ -149,11 +170,21 @@ internal fun traceAndBuildChain(
             }
         }
     }
-    if (!queryResult.value || pathNodes == null || pathRejected) {
+    val invalidWitness = pathNodes?.let { path -> path.firstOrNull() != sourceNode ||
+        path.lastOrNull() != sinkNode || path.zipWithNext().any { (a, b) -> b !in a.nextDFG } } == true
+    if (!queryResult.value || pathNodes == null || pathRejected || invalidWitness) {
         // A missing path is not an edge. Diagnose the observed DFG frontier, but do not
         // claim that an unflagged graph proves the absence of a source-to-sink flow.
-        val diagnostics = traverseDataflow(sourceNode, "forward", 5_000, result)
-        val incomplete = queryResult.value || diagnostics.truncated || diagnostics.stoppedAt.isNotEmpty()
+        val diagnostics = traverseDataflow(sourceNode, "forward", maxDiagnosticNodes, result, sinkNode)
+        val diagnosticAnswer = requireNotNull(diagnostics.assessment)
+        val disagreement = queryResult.value || diagnostics.witness.isNotEmpty()
+        val queryGap = if (disagreement) listOf(gapAt(sinkNode,
+            if (pathRejected) "INFERRED_CALL_CONTEXT_MISMATCH" else "CPG_QUERY_WITNESS_UNAVAILABLE")) else emptyList()
+        val answer = assessment("cpg_context_and_field_sensitive_dfg", listOf(sourceNode), sinkNode,
+            emptyList(), diagnosticAnswer.relevantGaps + queryGap, diagnosticAnswer.incidentalGaps,
+            diagnosticAnswer.budgets + QueryBudget("cpg_query_node_visits", maxQueryWork, queryVisits, queryLimited),
+            diagnosticAnswer.assumptions.drop(4) + "CPG's context- and field-sensitive query must supply an extractable path with observed edges.", disagreement)
+        val incomplete = answer.outcome == "unknown"
         return EvidenceChain(
             source = EvidenceChainBuilder.toLocationInfo(MatchedNode(sourceNode, customSpec(sourceNode))),
             sink = EvidenceChainBuilder.toLocationInfo(MatchedNode(sinkNode, customSpec(sinkNode))),
@@ -166,6 +197,10 @@ internal fun traceAndBuildChain(
                     "The first CPG path returned through an inferred library body into an unrelated caller; no context-faithful evidence chain was found."
                 } else if (queryResult.value) {
                     "CPG reported reachability, but its path could not be extracted; no evidence chain is available."
+                } else if (diagnostics.witness.isNotEmpty()) {
+                    "The raw DFG walk reached the target, but the context- and field-sensitive CPG query supplied no accepted witness."
+                } else if (queryLimited) {
+                    "The CPG query work limit was exhausted before an accepted witness was found."
                 } else {
                     "No source-to-sink path was found in the current data-flow graph. This does not prove the flow is impossible."
                 },
@@ -173,10 +208,11 @@ internal fun traceAndBuildChain(
                 confidence = 0.0,
             ),
             status = if (incomplete) "incomplete" else "not_found",
-            stoppedAt = diagnostics.stoppedAt,
-            truncated = diagnostics.truncated,
+            stoppedAt = answer.relevantGaps,
+            truncated = diagnostics.truncated || queryLimited,
             sanitizationEvaluated = false,
             coverageStatus = if (incomplete) "incomplete_frontier" else "no_path_in_current_graph",
+            assessment = answer,
             limitations = listOf("SANITIZATION_NOT_EVALUATED", "REFLECTION_AND_DYNAMIC_LOADING_NOT_PROVEN_COMPLETE") +
                 if (pathRejected) listOf("INFERRED_CALL_CONTEXT_MISMATCH") else emptyList(),
         )
@@ -203,6 +239,10 @@ internal fun traceAndBuildChain(
     val chain = chainBuilder.buildChain(rawFinding, catalogFinding = false)
     return chain.copy(
         sanitizationEvaluated = false,
+        assessment = assessment("cpg_context_and_field_sensitive_dfg", listOf(sourceNode), sinkNode,
+            pathNodes, chain.analysisGaps, emptyList(),
+            listOf(QueryBudget("cpg_query_node_visits", maxQueryWork, queryVisits, queryLimited)),
+            listOf("CPG's default context- and field-sensitive dataFlow query supplied this witness.")),
         limitations = chain.limitations + "SANITIZATION_NOT_EVALUATED",
         reasoning = ReasoningInfo(
             queryTreeSummary = "A data-flow path was found in the current graph. Sanitization was not evaluated for this trace query.",

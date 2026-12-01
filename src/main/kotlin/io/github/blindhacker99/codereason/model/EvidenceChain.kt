@@ -41,6 +41,7 @@ data class AnalysisGap(
     val code: String?,
     val file: String?,
     val line: Int?,
+    val relevance: String? = null,
 )
 
 @Serializable
@@ -61,4 +62,5 @@ data class EvidenceChain(
     val analysisGaps: List<AnalysisGap> = emptyList(),
     val coverageStatus: String = "partial",
     val limitations: List<String> = emptyList(),
+    val assessment: io.github.blindhacker99.codereason.analysis.QueryAssessment? = null,
 )

@@ -104,7 +104,7 @@ def revision(repo):
     return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
 
-def record(client, name, tool, arguments, repeats):
+def record(client, name, tool, arguments, repeats, expected_assessment=None):
     measurements = []
     outcome = None
     for _ in range(repeats):
@@ -126,7 +126,15 @@ def record(client, name, tool, arguments, repeats):
                 outcome["paths"] = len(result["paths"])
             if "summary" in result:
                 outcome["findings"] = result["summary"].get("totalFindings")
-            if result.get("status") in ("ambiguous", "invalid", "not_found"):
+            assessment = result.get("assessment")
+            if assessment:
+                outcome["assessment"] = assessment["outcome"]
+                outcome["relevantGaps"] = len(assessment["relevantGaps"])
+                outcome["incidentalGaps"] = len(assessment["incidentalGaps"])
+                outcome["exhaustedBudgets"] = [b["name"] for b in assessment["budgets"] if b["exhausted"]]
+            if expected_assessment and (not assessment or assessment["outcome"] != expected_assessment):
+                raise RuntimeError(f"{name} assessment differs from {expected_assessment}: {result}")
+            if result.get("status") in ("ambiguous", "invalid", "not_found") and not assessment:
                 raise RuntimeError(f"{name} selector did not resolve: {result}")
     return {"name": name, "tool": tool, "repeats": repeats, "samples": measurements,
             "medianMs": round(statistics.median(x["wallMs"] for x in measurements), 3),
@@ -173,8 +181,8 @@ def run(args):
             if analyzed.get("status") != "ok":
                 raise RuntimeError(f"{name} analysis failed: {analyzed}")
             steps = []
-            def step(label, tool, arguments):
-                steps.append(record(client, label, tool, arguments, args.repeats))
+            def step(label, tool, arguments, expected_assessment=None):
+                steps.append(record(client, label, tool, arguments, args.repeats, expected_assessment))
 
             step("discover HTTP handlers", "reason_find_entry_points", {"filter": "http"})
             if name == "petclinic":
@@ -194,7 +202,7 @@ def run(args):
                 sink_selector = {"file": controller, "line": 107,
                                  "callName": "findPaginatedForOwnersLastName", "argumentIndex": 0}
                 step("query request parameter flow", "reason_query_dataflow",
-                     {"selector": source_selector, "maxNodes": 500})
+                     {"selector": source_selector, "targetSelector": sink_selector, "maxNodes": 500}, "witnessed_path")
                 step("trace request parameter evidence", "reason_trace_taint_path",
                      {"sourceSelector": source_selector, "sinkSelector": sink_selector})
             else:
@@ -227,7 +235,10 @@ def run(args):
                 sink_selector = {"file": "auth.py", "line": 66,
                                  "callName": "execute", "argumentIndex": 1}
                 step("query form to SQL values", "reason_query_dataflow",
-                     {"selector": source_selector, "maxNodes": 500})
+                     {"selector": source_selector, "targetSelector": sink_selector, "maxNodes": 500}, "witnessed_path")
+                step("query form to SQL text", "reason_query_dataflow",
+                     {"selector": source_selector, "targetSelector": {**sink_selector, "argumentIndex": 0},
+                      "maxNodes": 500}, "no_path_in_analyzed_graph")
                 step("trace form to SQL values", "reason_trace_taint_path",
                      {"sourceSelector": source_selector, "sinkSelector": sink_selector})
             step("scan SQL injection catalog", "reason_scan_injections",

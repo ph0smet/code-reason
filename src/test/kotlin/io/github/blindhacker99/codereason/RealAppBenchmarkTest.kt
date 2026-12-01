@@ -12,6 +12,7 @@ import io.github.blindhacker99.codereason.analysis.RawFinding
 import io.github.blindhacker99.codereason.analysis.TaintAnalyzer
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.analysis.QueryAssessment
 import io.github.blindhacker99.codereason.catalog.python.PythonSqliCatalog
 import io.github.blindhacker99.codereason.model.CatalogCoverage
 import io.github.blindhacker99.codereason.tools.traceAndBuildChain
@@ -186,7 +187,7 @@ class RealAppBenchmarkTest {
         sqliCoverage: CatalogCoverage?,
     ): PrimitiveTaskResult {
         val started = System.nanoTime()
-        fun score(observed: Boolean?, detail: String, incomplete: Boolean = false): PrimitiveTaskResult {
+        fun score(observed: Boolean?, detail: String, incomplete: Boolean = false, assessment: QueryAssessment? = null): PrimitiveTaskResult {
             val verdict = when {
                 observed == null || (incomplete && !observed) -> "unresolved"
                 task.expected && observed -> "tp"
@@ -195,7 +196,8 @@ class RealAppBenchmarkTest {
                 else -> "tn"
             }
             return PrimitiveTaskResult(task.id, task.primitive, task.expected, observed, verdict,
-                detail, elapsedMs(started))
+                detail, elapsedMs(started), assessment,
+                assessment?.let { json.encodeToString(it).toByteArray(Charsets.UTF_8).size })
         }
         when (task.primitive) {
             "entrypoint" -> {
@@ -212,16 +214,16 @@ class RealAppBenchmarkTest {
                 return when (task.primitive) {
                     "direct_call" -> score(target in source.callees, "direct CPG call edge")
                     "call_slice" -> {
-                        val slice = navigator.slice(source, "forward", 3, 500)
+                        val slice = navigator.slice(source, "forward", 3, 500, target)
                         score(slice.nodes.any { it.function.nodeId == target.id.toString() },
                             "nodes=${slice.nodes.size}; gaps=${slice.unresolvedCalls.size}; truncated=${slice.truncated}",
-                            slice.truncated || slice.unresolvedCalls.isNotEmpty())
+                            slice.assessment?.outcome == "unknown", slice.assessment)
                     }
                     else -> {
                         val paths = navigator.paths(listOf(source), target, 3, 10, 1000)
                         score(paths.paths.isNotEmpty(),
                             "paths=${paths.paths.size}; status=${paths.status}; gaps=${paths.unresolvedCalls.size}",
-                            paths.status == "incomplete")
+                            paths.assessment.outcome == "unknown", paths.assessment)
                     }
                 }
             }
@@ -230,10 +232,10 @@ class RealAppBenchmarkTest {
                 val target = task.target?.let { findArgument(result, it) }
                 if (source == null || target == null) return score(null, "value endpoint not uniquely resolved")
                 if (task.primitive == "dataflow") {
-                    val walk = traverseDataflow(source, "forward", 10_000, result)
+                    val walk = traverseDataflow(source, "forward", 10_000, result, target)
                     return score(target in walk.reachable,
                         "nodes=${walk.reachable.size}; gaps=${walk.stoppedAt.size}; truncated=${walk.truncated}",
-                        walk.truncated || walk.stoppedAt.isNotEmpty())
+                        walk.assessment?.outcome == "unknown", walk.assessment)
                 }
                 val chain = traceAndBuildChain(source, target, "custom", EvidenceChainBuilder(), result)
                 val faithful = chain.reachable && chain.steps.size >= 2 &&
@@ -241,7 +243,7 @@ class RealAppBenchmarkTest {
                     chain.steps.last().nodeId == target.id.toString() &&
                     chain.steps.dropLast(1).all { it.edgeToNext?.observed == true }
                 return score(faithful, "status=${chain.status}; steps=${chain.steps.size}",
-                    !faithful && chain.status == "incomplete")
+                    !faithful && chain.status == "incomplete", chain.assessment)
             }
             "catalog_sqli" -> {
                 if (sqliCoverage == null || sqliCoverage.sourceCandidates == 0 ||
