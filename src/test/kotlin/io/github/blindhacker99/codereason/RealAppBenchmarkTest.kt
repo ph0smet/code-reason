@@ -17,6 +17,7 @@ import io.github.blindhacker99.codereason.analysis.QueryAssessment
 import io.github.blindhacker99.codereason.analysis.DependencyContextOptions
 import io.github.blindhacker99.codereason.analysis.DependencyContextReport
 import io.github.blindhacker99.codereason.analysis.LibraryModelApplication
+import io.github.blindhacker99.codereason.analysis.invokedFunctions
 import de.fraunhofer.aisec.cpg.graph.types.UnknownType
 import de.fraunhofer.aisec.cpg.graph.types.AutoType
 import de.fraunhofer.aisec.cpg.graph.types.DynamicType
@@ -28,7 +29,7 @@ import java.lang.management.ManagementFactory
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -37,6 +38,7 @@ private data class RealAppTaskManifest(
     val schemaVersion: Int,
     val petclinicRevision: String,
     val flaskRevision: String,
+    val fullstackRevision: String,
     val tasks: List<RealAppTaskLabel>,
 )
 
@@ -87,6 +89,7 @@ private data class RealAppRepositoryResult(
     val translationUnits: Int,
     val dependencyContext: DependencyContextReport,
     val libraryModels: List<LibraryModelApplication>,
+    val labelReviewSha256: String? = null,
 )
 
 @Serializable
@@ -111,6 +114,7 @@ class RealAppBenchmarkTest {
         val repositories = listOf(
             runRepository(root, "petclinic", manifest.petclinicRevision, "src/main/java", "java", manifest.tasks),
             runRepository(root, "flask", manifest.flaskRevision, "examples/tutorial/flaskr", "py", manifest.tasks),
+            runRepository(root, "fullstack", manifest.fullstackRevision, "backend/app", "py", manifest.tasks),
         )
         val cpgJar = File(TranslationManager::class.java.protectionDomain.codeSource.location.toURI())
         val report = RealAppReport(1, System.getProperty("java.version"), sha256(cpgJar), repositories)
@@ -151,6 +155,19 @@ class RealAppBenchmarkTest {
             validateAnchor(sourceRoot, task.source)
             task.target?.let { validateAnchor(sourceRoot, it) }
         }
+        val labelReviewSha256 = if (name == "fullstack") {
+            val reviewFile = File(javaClass.classLoader.getResource("benchmark/fullstack-label-review.json")!!.toURI())
+            val review = json.parseToJsonElement(reviewFile.readText()).jsonObject
+            assertEquals(revision, review.getValue("revision").jsonPrimitive.content)
+            assertEquals(json.decodeFromJsonElement<List<RealAppTaskLabel>>(review.getValue("tasks")), tasks,
+                "The source-reviewed labels were locked before analysis; keep all positive/negative labels")
+            val hashes = review.getValue("sourceHashes").jsonObject
+            assertEquals(hashes.keys, files.map { it.relativeTo(sourceRoot).invariantSeparatorsPath }.toSet(),
+                "The independent review must cover the entire selected source tree")
+            files.forEach { source -> assertEquals(hashes.getValue(source.relativeTo(sourceRoot).invariantSeparatorsPath)
+                .jsonPrimitive.content, sha256(source), "Reviewed source changed: $source") }
+            sha256(reviewFile)
+        } else null
         val started = System.nanoTime()
         val dependencyOptions = when (name) {
             "petclinic" -> System.getProperty("realAppBenchmark.javaClasspathFile")?.let {
@@ -161,10 +178,16 @@ class RealAppBenchmarkTest {
             }
             else -> null
         }
-        val analysis = analyzeProjectSources(files, repo, dependencyOptions)
+        val analysisRoot = if (name == "fullstack") File(repo, "backend") else repo
+        val analysis = analyzeProjectSources(files, analysisRoot, dependencyOptions)
         val analysisMs = elapsedMs(started)
         try {
             val result = analysis.result
+            if (name == "fullstack") {
+                val represented = result.components.flatMap { it.translationUnits }
+                    .mapNotNull { it.location?.artifactLocation?.sourcePath }.toSet()
+                require(files.all { it.path in represented }) { "Some reviewed third-app source files have no translation unit" }
+            }
             val heap = ManagementFactory.getMemoryMXBean().heapMemoryUsage.used
             val entries = EntryPointFinder(result).findEntryPoints("http")
             val navigator = CallGraphNavigator(result)
@@ -186,7 +209,7 @@ class RealAppBenchmarkTest {
                 } == true) { "Expected the version-checked password-hash model witness: $positive" }
                 require(taskResults.single { it.id == "flask-password-not-sql-text" }.verdict == "tn")
             }
-            if (name in setOf("petclinic", "flask")) {
+            if (name in setOf("petclinic", "flask", "fullstack")) {
                 require(taskResults.filter { it.expected }.all { it.verdict == "tp" }) { "Previously covered application positive regressed: $taskResults" }
                 require(taskResults.none { it.verdict == "fp" || it.verdict == "fn" }) { "Application label mismatch: $taskResults" }
                 if (dependencyOptions == null) require(taskResults.all { it.verdict in setOf("tp", "tn") }) {
@@ -207,6 +230,7 @@ class RealAppBenchmarkTest {
                 calls.count { it.type !is UnknownType && it.type !is AutoType && it.type !is DynamicType },
                 calls.groupingBy { it.type::class.simpleName.orEmpty() }.eachCount(),
                 result.components.sumOf { it.translationUnits.size }, analysis.dependencyContext, analysis.libraryModels,
+                labelReviewSha256,
             )
         } finally {
             analysis.context.executedFrontends.forEach { it.cleanup() }
@@ -238,8 +262,8 @@ class RealAppBenchmarkTest {
             "entrypoint" -> {
                 val function = findFunction(result, task.source) ?: return score(null, "function not uniquely resolved")
                 val entry = entries.firstOrNull { it.functionId == function.id.toString() }
-                return score(if (task.expected) entry != null && entry.route == task.route &&
-                    entry.httpMethod == task.httpMethod else entry != null,
+                return score(if (task.expected) entry != null && (task.route == null || entry.route == task.route) &&
+                    (task.httpMethod == null || entry.httpMethod == task.httpMethod) else entry != null,
                     "route=${entry?.route}; method=${entry?.httpMethod}")
             }
             "direct_call", "call_slice", "call_path" -> {
@@ -247,7 +271,7 @@ class RealAppBenchmarkTest {
                 val target = task.target?.let { findFunction(result, it) }
                 if (source == null || target == null) return score(null, "function not uniquely resolved")
                 return when (task.primitive) {
-                    "direct_call" -> score(target in source.callees, "direct CPG call edge")
+                    "direct_call" -> score(target in source.invokedFunctions, "owned CPG call edge")
                     "call_slice" -> {
                         val slice = navigator.slice(source, "forward", 3, 500, target)
                         score(slice.nodes.any { it.function.nodeId == target.id.toString() },
@@ -361,7 +385,7 @@ class RealAppBenchmarkTest {
     private fun markdown(report: RealAppReport): String = buildString {
         appendLine("# Pinned real application benchmark")
         appendLine()
-        appendLine("Spring PetClinic and Flaskr source at exact revisions. CPG SHA-256: `${report.cpgCoreSha256}`. Hand-reviewed source anchors and expected tasks are in `real-app-tasks.json`.")
+        appendLine("Spring PetClinic, Flaskr and FastAPI full-stack application source at exact revisions. CPG SHA-256: `${report.cpgCoreSha256}`. Source-reviewed anchors and expected tasks are in `real-app-tasks.json`; the third app's frozen review also records all source hashes.")
         appendLine()
         appendLine("| Repository | Revision | Source files | Nodes | App calls concrete / inferred / unresolved | Known return types | Units | Context | HTTP entries | SQL sources / sinks | Analysis ms | SQL scan ms | Heap after analysis MiB |")
         appendLine("| --- | --- | ---: | ---: | --- | ---: | ---: | --- | ---: | --- | ---: | ---: | ---: |")
@@ -379,6 +403,6 @@ class RealAppBenchmarkTest {
             }
         }
         appendLine()
-        appendLine("The source anchors are checked against pinned checkouts before analysis. A missing or ambiguous CPG endpoint and a negative graph query with target-relevant gaps or an exhausted answer-affecting budget are unresolved. Scoped graph negatives are counted under their explicit assumptions and do not prove runtime impossibility. Times are single in-process observations, not MCP transport latency or steady-state throughput. The Python SQL labels verify specific parameterized call sites, not whole-application safety. These two examples and the OWASP samples do not establish arbitrary-project accuracy.")
+        appendLine("The source anchors are checked against pinned checkouts before analysis. A missing or ambiguous CPG endpoint and a negative graph query with target-relevant gaps or an exhausted answer-affecting budget are unresolved. Scoped graph negatives are counted under their explicit assumptions and do not prove runtime impossibility. Times are single in-process observations, not MCP transport latency or steady-state throughput. The Python SQL labels verify specific parameterized call sites, not whole-application safety. FastAPI labels assert handler/method classification, not the settings-dependent global API mount prefix. These three examples and the OWASP samples do not establish arbitrary-project accuracy.")
     }
 }

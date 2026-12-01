@@ -93,7 +93,7 @@ tasks.register<Test>("hardSemanticsBenchmark") {
 }
 
 tasks.register<Test>("realAppBenchmark") {
-    description = "Measure pinned Spring PetClinic and Flaskr application tasks"
+    description = "Measure pinned Spring PetClinic, Flaskr and FastAPI application tasks"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath

@@ -31,3 +31,5 @@ fetch_pinned petclinic https://github.com/spring-projects/spring-petclinic.git \
   6b2ad3e46f086bcafdb102314a605e837f582e1e /src/main/java/ /pom.xml
 fetch_pinned flask https://github.com/pallets/flask.git \
   49943b5a94413a530761350f04e896f76e8d620e /examples/tutorial/flaskr/ /examples/tutorial/pyproject.toml
+fetch_pinned fullstack https://github.com/fastapi/full-stack-fastapi-template.git \
+  f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd /backend/app/ /backend/pyproject.toml

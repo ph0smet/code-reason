@@ -10,6 +10,7 @@ import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.RawFinding
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
 import io.github.blindhacker99.codereason.analysis.QueryAssessment
+import io.github.blindhacker99.codereason.analysis.invokedFunctions
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -111,7 +112,7 @@ internal object OwaspPrimitiveTasks {
                     if (source == null || target == null) {
                         task.outcome(null, "unresolved", "function not uniquely resolved", started)
                     } else when (task.primitive) {
-                        "direct_call" -> task.outcome(target in source.callees, "observed",
+                        "direct_call" -> task.outcome(target in source.invokedFunctions, "observed",
                             "direct CPG call edge", started)
                         "call_slice" -> {
                             val slice = navigator.slice(source, "forward", 3, 500, target)

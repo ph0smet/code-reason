@@ -2,6 +2,7 @@
 """Measure a small, repeatable agent-style workflow through the real MCP stdio server."""
 
 import argparse
+import hashlib
 import json
 import os
 import queue
@@ -144,16 +145,31 @@ def record(client, name, tool, arguments, repeats, expected_assessment=None):
 
 
 def run(args):
+    args.sources = args.sources.resolve()
+    args.launcher = args.launcher.resolve()
+    args.output = args.output.resolve()
     manifest = json.loads(MANIFEST.read_text())
     roots = {
         "petclinic": args.sources / "petclinic",
         "flask": args.sources / "flask",
+        "fullstack": args.sources / "fullstack",
     }
     for name, repo in roots.items():
         expected = manifest[f"{name}Revision"]
         actual = revision(repo)
         if actual != expected:
             raise RuntimeError(f"{name} revision {actual} differs from pinned {expected}")
+    review_path = ROOT / "src/test/resources/benchmark/fullstack-label-review.json"
+    review = json.loads(review_path.read_text())
+    if review["revision"] != manifest["fullstackRevision"]:
+        raise RuntimeError("Third-app revision differs from the independent review")
+    fullstack = roots["fullstack"] / "backend/app"
+    actual_sources = {path.relative_to(fullstack).as_posix() for path in fullstack.rglob("*.py")}
+    if actual_sources != set(review["sourceHashes"]):
+        raise RuntimeError("Third-app source selection differs from the independent review")
+    for path, expected_hash in review["sourceHashes"].items():
+        if hashlib.sha256((fullstack / path).read_bytes()).hexdigest() != expected_hash:
+            raise RuntimeError(f"Third-app reviewed source changed: {path}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter_ns()
     client = McpClient(args.launcher, args.output.with_suffix(".server.log"))
@@ -176,15 +192,21 @@ def run(args):
         reports = []
         pet = roots["petclinic"] / "src/main/java"
         flask = roots["flask"] / "examples/tutorial/flaskr"
-        for name, source in (("petclinic", pet), ("flask", flask)):
+        for name, source in (("petclinic", pet), ("flask", flask), ("fullstack", fullstack)):
             analysis_arguments = {"path": str(source)}
             if name == "petclinic" and args.java_classpath:
                 analysis_arguments["dependencyContext"] = {"projectRoot": str(roots[name]), "javaClasspathFile": str(args.java_classpath.resolve())}
             if name == "flask" and args.python_environment:
                 analysis_arguments["dependencyContext"] = {"projectRoot": str(source.parent), "pythonEnvironment": str(args.python_environment.resolve())}
+            if name == "fullstack":
+                # Use the actual Python package/build root; no third-app dependencies are loaded.
+                analysis_arguments["dependencyContext"] = {"projectRoot": str(source.parent)}
             analyzed, analysis = client.tool("reason_analyze_project", analysis_arguments)
             if analyzed.get("status") != "ok":
                 raise RuntimeError(f"{name} analysis failed: {analyzed}")
+            if name == "fullstack" and (analyzed.get("sourceFilesWithoutGraph") or
+                                         analyzed.get("filesAnalyzed") != len(review["sourceHashes"])):
+                raise RuntimeError(f"Third-app source graph coverage changed: {analyzed}")
             steps = []
             def step(label, tool, arguments, expected_assessment=None):
                 measurement, value = record(client, label, tool, arguments, args.repeats, expected_assessment)
@@ -212,7 +234,7 @@ def run(args):
                      {"selector": source_selector, "targetSelector": sink_selector, "maxNodes": 500}, "witnessed_path")
                 step("trace request parameter evidence", "reason_trace_taint_path",
                      {"sourceSelector": source_selector, "sinkSelector": sink_selector})
-            else:
+            elif name == "flask":
                 matches = [entry for entry in discovered["entryPoints"]
                            if entry["functionName"].split(".")[-1] == "update" and entry["file"].endswith("/blog.py")]
                 if len(matches) != 1:
@@ -253,12 +275,55 @@ def run(args):
                       "maxNodes": 500}, "no_path_in_analyzed_graph")
                 step("trace form to SQL values", "reason_trace_taint_path",
                      {"sourceSelector": source_selector, "sinkSelector": sink_selector})
-            step("scan SQL injection catalog", "reason_scan_injections",
-                 {"vulnClasses": ["sqli"], "limit": 10})
+            else:
+                def handler_in(file, function):
+                    matches = [entry for entry in discovered["entryPoints"]
+                               if entry["file"] == str(source / file) and
+                               entry["functionName"].split(".")[-1] == function]
+                    if len(matches) != 1:
+                        raise RuntimeError(f"FastAPI handler not uniquely discovered: {file}/{function}: {matches}")
+                    return matches[0]
+                signup = handler_in("api/routes/users.py", "register_user")
+                item = handler_in("api/routes/items.py", "read_item")
+                users = handler_in("api/routes/users.py", "read_users")
+                step("inspect signup callees", "reason_find_callees",
+                     {"file": signup["file"], "line": signup["line"]})
+                helper = {"targetFunctionName": "get_password_hash",
+                          "targetFile": str(source / "core/security.py"), "targetLine": 35}
+                step("slice signup to hash helper", "reason_slice_call_graph",
+                     {"functionId": signup["functionId"], "maxDepth": 3, "maxFunctions": 100, **helper}, "witnessed_path")
+                step("trace signup to hash helper", "reason_find_call_paths",
+                     {"sourceFunctionId": signup["functionId"], "maxDepth": 3, **helper}, "witnessed_path")
+                id_source = {"functionId": item["functionId"], "parameterName": "id"}
+                id_target = {"file": str(source / "api/routes/items.py"), "line": 53,
+                             "callName": "get", "argumentIndex": 1}
+                step("query item id to lookup argument", "reason_query_dataflow",
+                     {"selector": id_source, "targetSelector": id_target, "maxNodes": 2000}, "witnessed_path")
+                step("query item id to model control", "reason_query_dataflow",
+                     {"selector": id_source, "targetSelector": {**id_target, "argumentIndex": 0},
+                      "maxNodes": 2000}, "no_path_in_analyzed_graph")
+                step("trace item lookup evidence", "reason_trace_taint_path",
+                     {"sourceSelector": id_source, "sinkSelector": id_target}, "witnessed_path")
+                step("query signup body to create argument", "reason_query_dataflow",
+                     {"selector": {"functionId": signup["functionId"], "parameterName": "user_in"},
+                      "targetSelector": {"file": signup["file"], "line": 158,
+                                         "callName": "create_user", "argumentIndex": 1},
+                      "maxNodes": 2000}, "witnessed_path")
+                step("query pagination parameter control", "reason_query_dataflow",
+                     {"selector": {"functionId": users["functionId"], "parameterName": "skip"},
+                      "targetSelector": {"file": users["file"], "line": 46,
+                                         "callName": "limit", "argumentIndex": 0},
+                      "maxNodes": 2000}, "no_path_in_analyzed_graph")
+            if name != "fullstack":
+                step("scan SQL injection catalog", "reason_scan_injections",
+                     {"vulnClasses": ["sqli"], "limit": 10})
             reports.append({"repository": name, "revision": revision(roots[name]),
                             "analysis": analysis, "analysisOutcome": {
                                 key: analyzed.get(key) for key in
-                                ("filesAnalyzed", "totalNodes", "calls", "coverageStatus", "sourceFilesWithoutGraph", "libraryModels")},
+                                ("filesAnalyzed", "totalNodes", "calls", "translationUnits", "inferredOnlyCalls", "unresolvedCalls",
+                                 "coverageStatus", "sourceFilesWithoutGraph", "libraryModels", "javaDispatchRefinement")},
+                            "dependencyMode": analyzed.get("dependencyContext", {}).get("mode"),
+                            "labelReviewSha256": hashlib.sha256(review_path.read_bytes()).hexdigest() if name == "fullstack" else None,
                             "steps": steps})
 
         report = {
