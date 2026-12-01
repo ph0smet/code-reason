@@ -21,7 +21,8 @@ fetch_pinned() {
     exit 1
   fi
   if [[ "$(git -C "$target" config --get core.sparseCheckout || true)" == "true" ]]; then
-    git -C "$target" sparse-checkout add --no-cone "$@"
+    # `add` inherits the mode established by `set`; older Git versions reject --no-cone here.
+    git -C "$target" sparse-checkout add "$@"
   fi
   echo "$name $revision $target"
 }
