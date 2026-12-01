@@ -32,15 +32,18 @@ kotlin {
 }
 
 // Immutable CPG release; benchmark reports retain the resolved jar hash for auditability.
-val cpgVersion = "11.0.5"
+val cpgVersion = "11.0.6"
 
 dependencies {
     // CPG
     implementation("de.fraunhofer.aisec:cpg-core:$cpgVersion")
     implementation("de.fraunhofer.aisec:cpg-analysis:$cpgVersion")
     implementation("de.fraunhofer.aisec:cpg-concepts:$cpgVersion")
-    runtimeOnly("de.fraunhofer.aisec:cpg-language-java:$cpgVersion")
-    runtimeOnly("de.fraunhofer.aisec:cpg-language-python:$cpgVersion")
+    implementation("de.fraunhofer.aisec:cpg-language-java:$cpgVersion")
+    implementation("de.fraunhofer.aisec:cpg-language-python:$cpgVersion")
+
+    // JavaFrontendConfiguration exposes JavaParser AST types in its public frontend type.
+    compileOnly("com.github.javaparser:javaparser-core:3.28.1")
 
     // MCP SDK
     implementation("io.modelcontextprotocol:kotlin-sdk:0.9.0")
@@ -89,6 +92,9 @@ tasks.register<Test>("realAppBenchmark") {
         .orElse(layout.buildDirectory.dir("real-app-benchmarks").map { it.asFile.absolutePath }).get())
     systemProperty("realAppBenchmark.output", providers.gradleProperty("realAppBenchmarkOutput")
         .orElse(layout.buildDirectory.file("reports/real-app-benchmark/results.json").map { it.asFile.absolutePath }).get())
+    providers.gradleProperty("realAppJavaClasspath").orNull?.let { systemProperty("realAppBenchmark.javaClasspathFile", it) }
+    providers.gradleProperty("realAppPythonEnvironment").orNull?.let { systemProperty("realAppBenchmark.pythonEnvironment", it) }
+    systemProperty("realAppBenchmark.requireModels", providers.gradleProperty("realAppRequireModels").getOrElse("false"))
     outputs.upToDateWhen { false }
 }
 

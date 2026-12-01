@@ -68,10 +68,10 @@ class EntryPointFinder(private val result: TranslationResult) {
     ): Map<PythonRouterRef, String> {
         val declarations = result.nodes.filterIsInstance<Variable>()
         val constructorCandidates = result.calls.filter { it.name.localName == constructorName }.mapNotNull { call ->
-            val file = call.location?.artifactLocation?.fileName ?: return@mapNotNull null
+            val file = call.location?.artifactLocation?.sourcePath ?: return@mapNotNull null
             val line = call.location?.region?.startLine ?: return@mapNotNull null
             val variable = declarations.singleOrNull { declaration ->
-                declaration.location?.artifactLocation?.fileName == file &&
+                declaration.location?.artifactLocation?.sourcePath == file &&
                     declaration.location?.region?.startLine == line
             } ?: return@mapNotNull null
             val prefix = literalPythonPrefix(call.code, prefixKeyword)
@@ -84,7 +84,7 @@ class EntryPointFinder(private val result: TranslationResult) {
             }.toMap()
         val registrations = linkedMapOf<PythonRouterRef, MutableList<String?>>()
         result.calls.filter { it.name.localName == registrationName }.forEach { call ->
-            val registrationFile = call.location?.artifactLocation?.fileName ?: return@forEach
+            val registrationFile = call.location?.artifactLocation?.sourcePath ?: return@forEach
             val argument = call.arguments.firstOrNull()?.code?.trim() ?: return@forEach
             val parts = argument.split('.')
             val candidates = constructors.keys.filter { ref ->
@@ -116,7 +116,7 @@ class EntryPointFinder(private val result: TranslationResult) {
     ): List<EntryPoint> {
         val entries = linkedMapOf<String, EntryPoint>()
         result.functions.filter { it.location != null }.forEach { func ->
-            val file = func.location?.artifactLocation?.fileName.orEmpty()
+            val file = func.location?.artifactLocation?.sourcePath.orEmpty()
             val entry = when {
                 file.endsWith(".java") ->
                     detectSpringHandler(func) ?: detectServletHandler(func) ?: detectJaxRsHandler(func)
@@ -169,13 +169,13 @@ class EntryPointFinder(private val result: TranslationResult) {
                     func.name.toString() == override.functionName ||
                     func.name.localName == override.functionName) &&
                 (override.file == null ||
-                    (func.location?.artifactLocation?.fileName?.endsWith(override.file) == true &&
+                    (func.location?.artifactLocation?.sourcePath?.endsWith(override.file) == true &&
                         func.location?.region?.startLine == override.line))
         }
         require(matches.isNotEmpty()) { "Override function not found: ${override.functionName ?: "${override.file}:${override.line}"}" }
         require(matches.size == 1) {
             "Ambiguous override function (${matches.size} matches). Add file+line: " +
-                matches.take(10).joinToString("; ") { "${it.name} ${it.location?.artifactLocation?.fileName}:${it.location?.region?.startLine}" }
+                matches.take(10).joinToString("; ") { "${it.name} ${it.location?.artifactLocation?.sourcePath}:${it.location?.region?.startLine}" }
         }
         return matches.single()
     }
@@ -231,14 +231,14 @@ class EntryPointFinder(private val result: TranslationResult) {
             val methods = annotation.members.firstOrNull { it.name.localName == "methods" }?.value?.code
                 ?.let(::parseHttpMethods)
             if (hasFlask && decorator == "route" && receiver.isNotEmpty()) {
-                val file = func.location?.artifactLocation?.fileName.orEmpty()
+                val file = func.location?.artifactLocation?.sourcePath.orEmpty()
                 val prefix = registeredBlueprintPrefixes[PythonRouterRef(file, receiver)]
                 return entry(func, "http_handler", "flask", methods ?: "GET", joinRoutes(prefix, route))
             }
             val verbs = setOf("get", "post", "put", "delete", "patch", "head", "options")
             if (hasFastApi && receiver.isNotEmpty() && (decorator in verbs || decorator == "api_route")) {
                 val httpMethod = if (decorator == "api_route") methods ?: "ANY" else decorator.uppercase()
-                val file = func.location?.artifactLocation?.fileName.orEmpty()
+                val file = func.location?.artifactLocation?.sourcePath.orEmpty()
                 val prefix = includedFastApiRouterPrefixes[PythonRouterRef(file, receiver)]
                 return entry(func, "http_handler", "fastapi", httpMethod, joinRoutes(prefix, route))
             }
@@ -248,7 +248,7 @@ class EntryPointFinder(private val result: TranslationResult) {
 
     private fun detectDjangoHandler(func: Function): EntryPoint? {
         val first = func.parameters.firstOrNull() ?: return null
-        val file = func.location?.artifactLocation?.fileName.orEmpty().replace('\\', '/')
+        val file = func.location?.artifactLocation?.sourcePath.orEmpty().replace('\\', '/')
         val djangoPath = file.endsWith("/views.py") || file == "views.py" || file.contains("/views/")
         if (first.type.name.toString().endsWith("HttpRequest") ||
             (first.name.localName == "request" && djangoPath)) {
@@ -266,7 +266,7 @@ class EntryPointFinder(private val result: TranslationResult) {
         EntryPoint(
             functionId = func.id.toString(),
             functionName = func.name.toString(),
-            file = func.location?.artifactLocation?.fileName,
+            file = func.location?.artifactLocation?.sourcePath,
             line = func.location?.region?.startLine,
             type = type,
             framework = framework,

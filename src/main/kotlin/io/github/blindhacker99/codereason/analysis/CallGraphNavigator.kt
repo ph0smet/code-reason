@@ -221,7 +221,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
             callerId = caller.id.toString(),
             calleeId = callee.id.toString(),
             callSiteCode = callSite?.code?.take(160),
-            callSiteFile = callSite?.location?.artifactLocation?.fileName,
+            callSiteFile = callSite?.location?.artifactLocation?.sourcePath,
             callSiteLine = callSite?.location?.region?.startLine,
             targetInferred = callee.isInferred,
             callSiteFound = callSite != null,
@@ -238,7 +238,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
         UnresolvedCall(
             ownerId = owner.id.toString(),
             code = call.code?.take(160),
-            file = call.location?.artifactLocation?.fileName,
+            file = call.location?.artifactLocation?.sourcePath,
             line = call.location?.region?.startLine,
             reason = reason,
             nodeId = call.id.toString(),
@@ -249,7 +249,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
 
     companion object {
         private val functionOrder = compareBy<Function>(
-            { it.location?.artifactLocation?.fileName ?: "" },
+            { it.location?.artifactLocation?.sourcePath ?: "" },
             { it.location?.region?.startLine ?: Int.MAX_VALUE },
             { it.name.toString() },
             { it.id.toString() },
@@ -258,7 +258,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
         fun info(function: Function) = CallGraphFunction(
             nodeId = function.id.toString(),
             name = function.name.toString(),
-            file = function.location?.artifactLocation?.fileName,
+            file = function.location?.artifactLocation?.sourcePath,
             line = function.location?.region?.startLine,
         )
     }

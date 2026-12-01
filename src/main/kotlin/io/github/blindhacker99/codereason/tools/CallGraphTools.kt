@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.functions
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
@@ -119,7 +121,7 @@ internal fun resolveUniqueFunction(
     require((file == null) == (line == null)) { "Provide both file and line, or neither." }
     val byLocation = if (file != null && line != null) {
         result.functions.filter { function ->
-            function.location?.artifactLocation?.fileName?.endsWith(file) == true &&
+            function.location?.artifactLocation?.sourcePath?.endsWith(file) == true &&
                 function.location?.region?.startLine == line
         }
     } else null
@@ -133,7 +135,7 @@ internal fun resolveUniqueFunction(
     if (functions.isEmpty()) throw IllegalArgumentException("No matching function found")
     if (functions.size > 1) {
         val choices = functions.take(20).joinToString("; ") { function ->
-            "${function.id} ${function.name} ${function.location?.artifactLocation?.fileName}:${function.location?.region?.startLine}"
+            "${function.id} ${function.name} ${function.location?.artifactLocation?.sourcePath}:${function.location?.region?.startLine}"
         }
         throw IllegalArgumentException("Ambiguous function (${functions.size} matches). Select by file+line or functionId: $choices")
     }

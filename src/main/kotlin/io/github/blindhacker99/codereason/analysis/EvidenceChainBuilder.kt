@@ -24,7 +24,7 @@ class EvidenceChainBuilder {
                 nodeId = node.id.toString(),
                 nodeType = node::class.simpleName,
                 code = node.code,
-                file = node.location?.artifactLocation?.fileName,
+                file = node.location?.artifactLocation?.sourcePath,
                 line = node.location?.region?.startLine,
                 explanation = explainNode(node, index, finding, catalogFinding),
                 edgeToNext = next?.let { dataflowEdgeEvidence(node, it) },
@@ -38,7 +38,7 @@ class EvidenceChainBuilder {
                 else -> null
             } ?: return@mapNotNull null
             AnalysisGap(call.id.toString(), reason, call.code?.take(160),
-                call.location?.artifactLocation?.fileName, call.location?.region?.startLine)
+                call.location?.artifactLocation?.sourcePath, call.location?.region?.startLine)
         }.distinctBy { it.nodeId }
         val missingEdges = steps.count { it.edgeToNext?.observed == false }
 
@@ -50,6 +50,7 @@ class EvidenceChainBuilder {
             pathLength = finding.pathNodes.size,
             steps = steps,
             reasoning = buildReasoning(finding),
+            modelsUsed = steps.flatMap { it.edgeToNext?.models.orEmpty() }.distinct(),
             analysisGaps = gaps,
             coverageStatus = if (gaps.isEmpty() && missingEdges == 0) "observed_path" else "partial_path",
             limitations = buildList {
@@ -124,7 +125,7 @@ class EvidenceChainBuilder {
             return LocationInfo(
                 nodeId = matched.node.id.toString(),
                 code = matched.node.code,
-                file = matched.node.location?.artifactLocation?.fileName,
+                file = matched.node.location?.artifactLocation?.sourcePath,
                 line = matched.node.location?.region?.startLine,
                 column = matched.node.location?.region?.startColumn,
                 description = matched.spec.description,
@@ -151,5 +152,6 @@ fun dataflowEdgeEvidence(from: Node, to: Node, selectedEdge: Dataflow? = null): 
         functionSummary = edge?.functionSummary == true,
         inferredEndpoint = from.isInferred || to.isInferred,
         labels = edge?.labels?.sorted().orEmpty(),
+        models = edge?.let(::modelsForEdge).orEmpty(),
     )
 }

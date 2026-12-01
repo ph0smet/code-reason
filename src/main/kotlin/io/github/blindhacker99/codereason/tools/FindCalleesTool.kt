@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.passes.Description
@@ -70,7 +72,7 @@ fun Server.addFindCalleesTool() {
 
                 CalleeInfo(
                     calleeName = calleeFunc.name.toString(),
-                    calleeFile = calleeFunc.location?.artifactLocation?.fileName,
+                    calleeFile = calleeFunc.location?.artifactLocation?.sourcePath,
                     calleeLine = calleeFunc.location?.region?.startLine,
                     callSiteCode = callSite?.code?.take(100),
                     callSiteLine = callSite?.location?.region?.startLine,
@@ -79,7 +81,7 @@ fun Server.addFindCalleesTool() {
 
             FindCalleesResult(
                 targetFunction = targetFunc.name.toString(),
-                targetFile = targetFunc.location?.artifactLocation?.fileName,
+                targetFile = targetFunc.location?.artifactLocation?.sourcePath,
                 targetLine = targetFunc.location?.region?.startLine,
                 totalCallees = calleeInfos.size,
                 callees = calleeInfos,

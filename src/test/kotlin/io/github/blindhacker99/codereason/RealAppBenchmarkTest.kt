@@ -12,7 +12,14 @@ import io.github.blindhacker99.codereason.analysis.RawFinding
 import io.github.blindhacker99.codereason.analysis.TaintAnalyzer
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.analysis.sourcePath
 import io.github.blindhacker99.codereason.analysis.QueryAssessment
+import io.github.blindhacker99.codereason.analysis.DependencyContextOptions
+import io.github.blindhacker99.codereason.analysis.DependencyContextReport
+import io.github.blindhacker99.codereason.analysis.LibraryModelApplication
+import de.fraunhofer.aisec.cpg.graph.types.UnknownType
+import de.fraunhofer.aisec.cpg.graph.types.AutoType
+import de.fraunhofer.aisec.cpg.graph.types.DynamicType
 import io.github.blindhacker99.codereason.catalog.python.PythonSqliCatalog
 import io.github.blindhacker99.codereason.model.CatalogCoverage
 import io.github.blindhacker99.codereason.tools.traceAndBuildChain
@@ -75,6 +82,11 @@ private data class RealAppRepositoryResult(
     val sqliSinkCandidates: Int?,
     val heapAfterAnalysisBytes: Long,
     val tasks: List<PrimitiveTaskResult>,
+    val callsWithKnownReturnType: Int,
+    val returnTypeKinds: Map<String, Int>,
+    val translationUnits: Int,
+    val dependencyContext: DependencyContextReport,
+    val libraryModels: List<LibraryModelApplication>,
 )
 
 @Serializable
@@ -131,12 +143,6 @@ class RealAppBenchmarkTest {
             .sortedBy { it.path }.toList()
         require(files.isNotEmpty()) { "No $extension source under $sourceRoot" }
         val tasks = allTasks.filter { it.repository == name }
-        val labeledNames = tasks.flatMap { task -> listOfNotNull(task.source.file, task.target?.file) }
-            .map { File(it).name }.toSet()
-        require(files.filter { it.name in labeledNames }.map { it.name }.distinct().size ==
-            files.count { it.name in labeledNames }) {
-            "The CPG reports source basenames for this frontend; labeled files must have unique basenames"
-        }
         require(tasks.map { it.primitive }.toSet().containsAll(
             setOf("entrypoint", "direct_call", "call_slice", "call_path", "dataflow", "evidence"))) {
             "Missing primitive labels for $name"
@@ -146,7 +152,16 @@ class RealAppBenchmarkTest {
             task.target?.let { validateAnchor(sourceRoot, it) }
         }
         val started = System.nanoTime()
-        val analysis = analyzeProjectSources(files, repo)
+        val dependencyOptions = when (name) {
+            "petclinic" -> System.getProperty("realAppBenchmark.javaClasspathFile")?.let {
+                DependencyContextOptions(projectRoot = repo.path, javaClasspathFile = it)
+            }
+            "flask" -> System.getProperty("realAppBenchmark.pythonEnvironment")?.let {
+                DependencyContextOptions(projectRoot = File(repo, "examples/tutorial").path, pythonEnvironment = it)
+            }
+            else -> null
+        }
+        val analysis = analyzeProjectSources(files, repo, dependencyOptions)
         val analysisMs = elapsedMs(started)
         try {
             val result = analysis.result
@@ -159,11 +174,28 @@ class RealAppBenchmarkTest {
             val sqliFindings = sqliAnalyzer?.analyzeCatalog(PythonSqliCatalog).orEmpty()
             val scanMs = if (name == "flask") elapsedMs(scanStarted) else null
             val taskResults = tasks.map { task ->
-                evaluate(task, result, entries, navigator, sqliFindings, sqliCoverage)
+                evaluate(task.copy(
+                    source = task.source.copy(file = File(sourceRoot, task.source.file).absoluteFile.normalize().path),
+                    target = task.target?.let { it.copy(file = File(sourceRoot, it.file).absoluteFile.normalize().path) }),
+                    result, entries, navigator, sqliFindings, sqliCoverage)
             }
-            val sourceNames = files.map { it.name }.toSet()
+            if (name == "flask" && System.getProperty("realAppBenchmark.requireModels") == "true") {
+                val positive = taskResults.single { it.id == "flask-password-to-bound-hash" }
+                require(positive.verdict == "tp" && positive.assessment?.modelsUsed?.any {
+                    it.id == "werkzeug-password-hash-content" && it.version == "1" && it.libraryVersion == "3.1.9"
+                } == true) { "Expected the version-checked password-hash model witness: $positive" }
+                require(taskResults.single { it.id == "flask-password-not-sql-text" }.verdict == "tn")
+            }
+            if (name in setOf("petclinic", "flask")) {
+                require(taskResults.filter { it.expected }.all { it.verdict == "tp" }) { "Previously covered application positive regressed: $taskResults" }
+                require(taskResults.none { it.verdict == "fp" || it.verdict == "fn" }) { "Application label mismatch: $taskResults" }
+                if (dependencyOptions == null) require(taskResults.all { it.verdict in setOf("tp", "tn") }) {
+                    "Source-only application baseline lost coverage: $taskResults"
+                }
+            }
+            val sourcePaths = files.map { it.absoluteFile.normalize().path }.toSet()
             val calls = result.calls.filter { call ->
-                File(call.location?.artifactLocation?.fileName.orEmpty()).name in sourceNames
+                call.location?.artifactLocation?.sourcePath in sourcePaths
             }
             return RealAppRepositoryResult(
                 name, revision, files.size, result.nodes.size, calls.size,
@@ -172,6 +204,9 @@ class RealAppBenchmarkTest {
                 calls.count { it.invokes.isEmpty() },
                 entries.size, analysisMs, scanMs, sqliCoverage?.sourceCandidates,
                 sqliCoverage?.sinkCandidates, heap, taskResults,
+                calls.count { it.type !is UnknownType && it.type !is AutoType && it.type !is DynamicType },
+                calls.groupingBy { it.type::class.simpleName.orEmpty() }.eachCount(),
+                result.components.sumOf { it.translationUnits.size }, analysis.dependencyContext, analysis.libraryModels,
             )
         } finally {
             analysis.context.executedFrontends.forEach { it.cleanup() }
@@ -251,7 +286,7 @@ class RealAppBenchmarkTest {
                     return score(null, "SQL catalog has no source or sink coverage in this application")
                 }
                 val call = result.calls.singleOrNull { candidate ->
-                    matches(candidate.location?.artifactLocation?.fileName,
+                    matches(candidate.location?.artifactLocation?.sourcePath,
                         candidate.location?.region?.startLine, task.source) &&
                         candidate.name.localName == task.source.call
                 }
@@ -266,7 +301,7 @@ class RealAppBenchmarkTest {
                     return score(null, "labeled form source or SQL query-text sink not covered by catalog")
                 }
                 val hits = sqliFindings.filter { finding ->
-                    !finding.sanitized && matches(finding.sink.node.location?.artifactLocation?.fileName,
+                    !finding.sanitized && matches(finding.sink.node.location?.artifactLocation?.sourcePath,
                         finding.sink.node.location?.region?.startLine, task.source)
                 }
                 return score(hits.isNotEmpty(), "source and query-text sink covered; unsanitized findings=${hits.size}")
@@ -286,7 +321,7 @@ class RealAppBenchmarkTest {
 
     private fun findFunction(result: TranslationResult, location: RealAppLocation): Function? =
         result.functions.filter { function ->
-            File(function.location?.artifactLocation?.fileName.orEmpty()).name == File(location.file).name &&
+            function.location?.artifactLocation?.sourcePath == location.file &&
                 function.name.localName == location.function
         }.singleOrNull()
 
@@ -294,19 +329,19 @@ class RealAppBenchmarkTest {
         if (location.parameter != null) return findFunction(result, location)?.parameters
             ?.singleOrNull { it.name.localName == location.parameter }
         return result.nodes.filter { node ->
-            matches(node.location?.artifactLocation?.fileName, node.location?.region?.startLine, location) &&
+            matches(node.location?.artifactLocation?.sourcePath, node.location?.region?.startLine, location) &&
                 node::class.simpleName == location.nodeType && node.code == location.code
         }.singleOrNull()
     }
 
     private fun findArgument(result: TranslationResult, location: RealAppLocation): Node? =
         result.calls.filter { call ->
-            matches(call.location?.artifactLocation?.fileName, call.location?.region?.startLine, location) &&
+            matches(call.location?.artifactLocation?.sourcePath, call.location?.region?.startLine, location) &&
                 call.name.localName == location.call
         }.singleOrNull()?.arguments?.getOrNull(requireNotNull(location.argumentIndex))
 
     private fun matches(file: String?, line: Int?, location: RealAppLocation) =
-        File(file.orEmpty()).name == File(location.file).name && line == location.line
+        file == location.file && line == location.line
 
     private fun elapsedMs(started: Long) = (System.nanoTime() - started) / 1_000_000.0
 
@@ -328,10 +363,10 @@ class RealAppBenchmarkTest {
         appendLine()
         appendLine("Spring PetClinic and Flaskr source at exact revisions. CPG SHA-256: `${report.cpgCoreSha256}`. Hand-reviewed source anchors and expected tasks are in `real-app-tasks.json`.")
         appendLine()
-        appendLine("| Repository | Revision | Source files | Nodes | Calls concrete / inferred / unresolved | HTTP entries | SQL sources / sinks | Analysis ms | SQL scan ms | Heap after analysis MiB |")
-        appendLine("| --- | --- | ---: | ---: | --- | ---: | --- | ---: | ---: | ---: |")
+        appendLine("| Repository | Revision | Source files | Nodes | App calls concrete / inferred / unresolved | Known return types | Units | Context | HTTP entries | SQL sources / sinks | Analysis ms | SQL scan ms | Heap after analysis MiB |")
+        appendLine("| --- | --- | ---: | ---: | --- | ---: | ---: | --- | ---: | --- | ---: | ---: | ---: |")
         report.repositories.forEach { repo ->
-            appendLine("| ${repo.name} | `${repo.revision.take(12)}` | ${repo.sourceFiles} | ${repo.nodes} | ${repo.callsWithConcreteTarget}/${repo.callsWithInferredTargetOnly}/${repo.callsWithNoTarget} | ${repo.httpEntrypoints} | ${repo.sqliSourceCandidates ?: "n/a"}/${repo.sqliSinkCandidates ?: "n/a"} | ${"%.1f".format(repo.analysisMs)} | ${repo.sqliScanMs?.let { "%.1f".format(it) } ?: "n/a"} | ${"%.1f".format(repo.heapAfterAnalysisBytes / 1048576.0)} |")
+            appendLine("| ${repo.name} | `${repo.revision.take(12)}` | ${repo.sourceFiles} | ${repo.nodes} | ${repo.callsWithConcreteTarget}/${repo.callsWithInferredTargetOnly}/${repo.callsWithNoTarget} | ${repo.callsWithKnownReturnType} | ${repo.translationUnits} | ${repo.dependencyContext.mode} | ${repo.httpEntrypoints} | ${repo.sqliSourceCandidates ?: "n/a"}/${repo.sqliSinkCandidates ?: "n/a"} | ${"%.1f".format(repo.analysisMs)} | ${repo.sqliScanMs?.let { "%.1f".format(it) } ?: "n/a"} | ${"%.1f".format(repo.heapAfterAnalysisBytes / 1048576.0)} |")
         }
         appendLine()
         appendLine("| Repository | Primitive | TP | FN | FP | TN | Unresolved | Median task ms |")
@@ -344,6 +379,6 @@ class RealAppBenchmarkTest {
             }
         }
         appendLine()
-        appendLine("The source anchors are checked against pinned checkouts before analysis. A missing or ambiguous CPG endpoint and a negative graph query with unresolved calls, suppressed context, or work truncation are unresolved rather than true negatives. Times are single in-process observations, not MCP transport latency or steady-state throughput. The Python SQL labels verify specific parameterized call sites, not whole-application safety. These two examples and the OWASP samples do not establish arbitrary-project accuracy.")
+        appendLine("The source anchors are checked against pinned checkouts before analysis. A missing or ambiguous CPG endpoint and a negative graph query with target-relevant gaps or an exhausted answer-affecting budget are unresolved. Scoped graph negatives are counted under their explicit assumptions and do not prove runtime impossibility. Times are single in-process observations, not MCP transport latency or steady-state throughput. The Python SQL labels verify specific parameterized call sites, not whole-application safety. These two examples and the OWASP samples do not establish arbitrary-project accuracy.")
     }
 }

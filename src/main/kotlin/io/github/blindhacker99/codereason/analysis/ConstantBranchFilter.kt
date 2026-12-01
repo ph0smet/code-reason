@@ -111,7 +111,7 @@ internal class ConstantBranchFilter(result: TranslationResult) {
         var added = 0
         var skipped = 0
         for (switch in switches) {
-            if (switch.location?.artifactLocation?.fileName?.endsWith(extension) != true) continue
+            if (switch.location?.artifactLocation?.sourcePath?.endsWith(extension) != true) continue
             val selected = selectedSwitchRange(switch) ?: continue
             val arm = selected.statements.slice(selected.range)
             if (arm.lastOrNull() !is Break) continue
@@ -124,9 +124,9 @@ internal class ConstantBranchFilter(result: TranslationResult) {
             val declaration = lhs.refersTo ?: continue
             val endLine = switch.location?.region?.endLine ?: continue
             val owner = enclosingFunction(switch) ?: continue
-            val file = switch.location?.artifactLocation?.fileName
+            val file = switch.location?.artifactLocation?.sourcePath
             val later = references.asSequence().filter { read ->
-                read.refersTo === declaration && read.location?.artifactLocation?.fileName == file &&
+                read.refersTo === declaration && read.location?.artifactLocation?.sourcePath == file &&
                     read.location?.region?.startLine?.let { it > endLine } == true &&
                     enclosingFunction(read) === owner
             }.sortedBy { it.location?.region?.startLine }.take(101).toList()
@@ -176,14 +176,14 @@ internal class ConstantBranchFilter(result: TranslationResult) {
         val owner = enclosingFunction(branch) ?: return null
         if (enclosingFunction(variable) !== owner) return null
         val anchor = generateSequence(branch as Node?) { it.astParent }
-            .firstOrNull { it.location?.region?.startLine != null && it.location?.artifactLocation?.fileName != null }
+            .firstOrNull { it.location?.region?.startLine != null && it.location?.artifactLocation?.sourcePath != null }
             ?: return null
         val line = anchor.location?.region?.startLine ?: return null
-        val file = anchor.location?.artifactLocation?.fileName ?: return null
-        if (variable.location?.artifactLocation?.fileName != file) return null
+        val file = anchor.location?.artifactLocation?.sourcePath ?: return null
+        if (variable.location?.artifactLocation?.sourcePath != file) return null
         val priorWrites = writes[variable].orEmpty().filter { write ->
             val at = write.location?.region?.startLine ?: return null
-            write.location?.artifactLocation?.fileName == file && at <= line
+            write.location?.artifactLocation?.sourcePath == file && at <= line
         }
         variable.initializer?.let { initializer ->
             if (priorWrites.isEmpty()) return initializer

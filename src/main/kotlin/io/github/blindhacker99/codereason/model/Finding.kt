@@ -1,6 +1,7 @@
 package io.github.blindhacker99.codereason.model
 
 import kotlinx.serialization.Serializable
+import io.github.blindhacker99.codereason.analysis.SemanticModelReference
 
 @Serializable
 data class LocationInfo(
@@ -25,6 +26,7 @@ data class Finding(
     val sanitizerPresent: Boolean,
     val summary: String,
     val evidenceChainPreview: String,
+    val modelsUsed: List<SemanticModelReference> = emptyList(),
 )
 
 @Serializable

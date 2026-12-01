@@ -23,23 +23,23 @@ fun addJavaLocalListSummaries(result: TranslationResult): JavaListSummaryStats {
     var unsupported = 0
 
     for (variable in result.nodes.filterIsInstance<Variable>()) {
-        if (variable.location?.artifactLocation?.fileName?.endsWith(".java") != true) continue
+        if (variable.location?.artifactLocation?.sourcePath?.endsWith(".java") != true) continue
         val initializer = variable.initializer?.code?.replace(" ", "").orEmpty()
         if (!Regex("""^new(?:[\w.]+\.)?(?:ArrayList|LinkedList)(?:<[^>]*>)?\(\)$""").matches(initializer)) continue
         val block = nearestBlock(variable) ?: continue
         val name = variable.name.localName
         val line = variable.location?.region?.startLine ?: continue
         val owner = enclosingFunction(variable)
-        val file = variable.location?.artifactLocation?.fileName
+        val file = variable.location?.artifactLocation?.sourcePath
         val reassignmentPattern = Regex("""^\s*${Regex.escape(name)}\s*=""")
         val reassignment = assignments.asSequence().filter { assignment ->
-            assignment.location?.artifactLocation?.fileName == file &&
+            assignment.location?.artifactLocation?.sourcePath == file &&
                 assignment.location?.region?.startLine?.let { it > line } == true &&
                 enclosingFunction(assignment) == owner &&
                 reassignmentPattern.containsMatchIn(assignment.code.orEmpty())
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
         val escape = allCalls.asSequence().filter { call ->
-            call.location?.artifactLocation?.fileName == file &&
+            call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > line } == true &&
                 enclosingFunction(call) == owner &&
                 call.arguments.any { argument -> argument is Reference && argument.name.localName == name }
@@ -47,7 +47,7 @@ fun addJavaLocalListSummaries(result: TranslationResult): JavaListSummaryStats {
         val stopLine = minOf(reassignment, escape)
         if (stopLine != Int.MAX_VALUE) unsupported++
         val operations = calls.filter { call ->
-            call.location?.artifactLocation?.fileName == variable.location?.artifactLocation?.fileName &&
+            call.location?.artifactLocation?.sourcePath == variable.location?.artifactLocation?.sourcePath &&
                 call.location?.region?.startLine?.let { it > line && it < stopLine } == true &&
                 nearestBlock(call) == block &&
                 (call.base as? Reference)?.name?.localName == name

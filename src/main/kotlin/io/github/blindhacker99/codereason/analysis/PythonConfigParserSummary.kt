@@ -19,17 +19,17 @@ fun addPythonConfigParserSummaries(result: TranslationResult): PythonConfigParse
     var unsupported = 0
     for (constructor in assignments) {
         val name = constructorPattern.matchEntire(constructor.code.orEmpty())?.groupValues?.get(1) ?: continue
-        val file = constructor.location?.artifactLocation?.fileName ?: continue
+        val file = constructor.location?.artifactLocation?.sourcePath ?: continue
         if (!file.endsWith(".py")) continue
         val owner = enclosingFunction(constructor) ?: continue
         val line = constructor.location?.region?.startLine ?: continue
         val reassignment = assignments.asSequence().filter { it !== constructor &&
-            it.location?.artifactLocation?.fileName == file && enclosingFunction(it) == owner &&
+            it.location?.artifactLocation?.sourcePath == file && enclosingFunction(it) == owner &&
             it.location?.region?.startLine?.let { at -> at > line } == true &&
             Regex("""^\s*${Regex.escape(name)}\s*=""").containsMatchIn(it.code.orEmpty()) }
             .mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
         val operations = calls.filter { call ->
-            call.location?.artifactLocation?.fileName == file &&
+            call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > line && it < reassignment } == true &&
                 enclosingFunction(call) == owner &&
                 (call.base as? Reference)?.name?.localName == name

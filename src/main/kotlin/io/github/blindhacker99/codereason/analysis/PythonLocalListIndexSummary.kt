@@ -25,7 +25,7 @@ fun addPythonLocalListIndexSummaries(result: TranslationResult): PythonLocalList
     var unsupported = 0
 
     for (initialize in assignments) {
-        val file = initialize.location?.artifactLocation?.fileName ?: continue
+        val file = initialize.location?.artifactLocation?.sourcePath ?: continue
         if (!file.endsWith(".py")) continue
         val name = emptyListAssignment.matchEntire(initialize.code.orEmpty())?.groupValues?.get(1) ?: continue
         val block = nearestBlock(initialize) ?: continue
@@ -36,18 +36,18 @@ fun addPythonLocalListIndexSummaries(result: TranslationResult): PythonLocalList
             Regex("""^\s*${Regex.escape(name)}\s*=""").containsMatchIn(it.code.orEmpty()) }
             .mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
         val escape = allCalls.asSequence().filter { call ->
-            enclosingFunction(call) === owner && call.location?.artifactLocation?.fileName == file &&
+            enclosingFunction(call) === owner && call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > startLine } == true &&
                 call.arguments.any { it is Reference && it.name.localName == name }
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
         val stopLine = minOf(reassignment, escape)
         if (stopLine != Int.MAX_VALUE) unsupported++
         val operations: List<Node> = (calls.filter { call ->
-            nearestBlock(call) === block && call.location?.artifactLocation?.fileName == file &&
+            nearestBlock(call) === block && call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > startLine && it < stopLine } == true &&
                 (call.base as? Reference)?.name?.localName == name
         } + reads.filter { read ->
-            nearestBlock(read) === block && read.location?.artifactLocation?.fileName == file &&
+            nearestBlock(read) === block && read.location?.artifactLocation?.sourcePath == file &&
                 read.location?.region?.startLine?.let { it > startLine && it < stopLine } == true &&
                 (read.arrayExpression as? Reference)?.name?.localName == name
         }).sortedWith(compareBy({ it.location?.region?.startLine ?: Int.MAX_VALUE },

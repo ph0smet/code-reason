@@ -1,9 +1,13 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.graph.calls
 import de.fraunhofer.aisec.cpg.graph.functions
 import de.fraunhofer.aisec.cpg.graph.nodes
 import io.github.blindhacker99.codereason.analysis.analyzeProjectSources
+import io.github.blindhacker99.codereason.analysis.dependencyProjectRoot
+import io.github.blindhacker99.codereason.analysis.semanticModelCatalog
 import io.github.blindhacker99.codereason.analysis.EntryPointFinder
 import io.github.blindhacker99.codereason.model.AnalyzeProjectPayload
 import io.github.blindhacker99.codereason.model.AnalyzeProjectResult
@@ -22,19 +26,14 @@ fun Server.addAnalyzeProjectTool() {
         val file = File(payload.path)
         require(file.exists()) { "Path does not exist: ${payload.path}" }
 
-        val sourceFiles =
-            if (file.isDirectory) {
-                file.walkTopDown()
-                    .filter { it.isFile && isAnalyzableFile(it, payload.languages) }
-                    .map { it.absolutePath }
-                    .toList()
-            } else {
-                listOf(file.absolutePath)
-            }
+        val topLevel = if (file.isDirectory) file else file.parentFile
+        val dependencyRoot = dependencyProjectRoot(topLevel, payload.dependencyContext)
+        val sourceFiles = collectAnalyzableFiles(file, payload.languages,
+            payload.dependencyContext?.pythonEnvironment?.let { environment ->
+                File(environment).let { if (it.isAbsolute) it else File(dependencyRoot, environment) }.canonicalFile
+            }).map { it.absolutePath }
 
         require(sourceFiles.isNotEmpty()) { "No analyzable source files found at: ${payload.path}" }
-
-        val topLevel = if (file.isDirectory) file else file.parentFile
 
         // Clean up previous analysis if any
         globalTranslationContext?.executedFrontends?.forEach { it.cleanup() }
@@ -43,7 +42,7 @@ fun Server.addAnalyzeProjectTool() {
         globalEntryPointOverrides = emptyList()
         lastScanFindings = emptyList()
 
-        val analysis = analyzeProjectSources(sourceFiles.map(::File), topLevel)
+        val analysis = analyzeProjectSources(sourceFiles.map(::File), topLevel, payload.dependencyContext)
         val ctx = analysis.context
         val result = analysis.result
 
@@ -60,7 +59,7 @@ fun Server.addAnalyzeProjectTool() {
         globalEntryPointOverrides = overrides
 
         val translationUnits = result.components.flatMap { it.translationUnits }
-        val representedFiles = translationUnits.mapNotNull { it.location?.artifactLocation?.fileName }
+        val representedFiles = translationUnits.mapNotNull { it.location?.artifactLocation?.sourcePath }
             .map { File(it).canonicalPath }.toSet()
         val missingGraph = sourceFiles.filter { File(it).canonicalPath !in representedFiles }
         val unresolved = result.calls.count { it.invokes.isEmpty() }
@@ -104,6 +103,9 @@ fun Server.addAnalyzeProjectTool() {
                 javaProcessBuilderListSummaryConstructorsSkipped = analysis.javaProcessBuilderListSummaryStats.constructorsSkipped,
                 javaStringBuilderSummaryEdges = analysis.javaStringBuilderSummaryStats.edgesAdded,
                 javaStringBuilderSummaryBuildersSkipped = analysis.javaStringBuilderSummaryStats.buildersSkipped,
+                dependencyContext = analysis.dependencyContext,
+                semanticModels = semanticModelCatalog(),
+                libraryModels = analysis.libraryModels,
             )
 
         CallToolResult(
@@ -127,4 +129,15 @@ private fun isAnalyzableFile(file: File, languages: List<String>?): Boolean {
     } else {
         supportedByLanguage.values.flatten().contains(ext)
     }
+}
+
+/** Keep project environments/generated output out of the application source selection. */
+internal fun collectAnalyzableFiles(root: File, languages: List<String>?, environment: File? = null): List<File> {
+    if (!root.isDirectory) return listOf(root).filter { isAnalyzableFile(it, languages) }
+    val skipped = setOf(".git", ".gradle", "build", "target", "node_modules", ".venv", "venv", "__pycache__")
+    return root.walkTopDown().onEnter { directory ->
+        directory == root || (directory.name !in skipped && !File(directory, "pyvenv.cfg").isFile &&
+            directory.canonicalFile != environment && !directory.name.endsWith(".dist-info") &&
+            !(directory.name == "vendor" && directory.listFiles().orEmpty().any { it.name.endsWith(".dist-info") }))
+    }.filter { it.isFile && isAnalyzableFile(it, languages) }.toList()
 }

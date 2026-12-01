@@ -24,7 +24,7 @@ fun addJavaLocalMapSummaries(result: TranslationResult): JavaMapSummaryStats {
     var unsupported = 0
 
     for (variable in result.nodes.filterIsInstance<Variable>()) {
-        val file = variable.location?.artifactLocation?.fileName ?: continue
+        val file = variable.location?.artifactLocation?.sourcePath ?: continue
         if (!file.endsWith(".java")) continue
         val initializer = variable.initializer?.code?.filterNot(Char::isWhitespace).orEmpty()
         if (!constructorPattern.matches(initializer)) continue
@@ -33,13 +33,13 @@ fun addJavaLocalMapSummaries(result: TranslationResult): JavaMapSummaryStats {
         val name = variable.name.localName
         val line = variable.location?.region?.startLine ?: continue
         val reassignment = assignments.asSequence().filter { assignment ->
-            assignment.location?.artifactLocation?.fileName == file &&
+            assignment.location?.artifactLocation?.sourcePath == file &&
                 assignment.location?.region?.startLine?.let { it > line } == true &&
                 enclosingFunction(assignment) == owner &&
                 Regex("""^\s*${Regex.escape(name)}\s*=""").containsMatchIn(assignment.code.orEmpty())
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE
         val escape = allCalls.asSequence().filter { call ->
-            call.location?.artifactLocation?.fileName == file &&
+            call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > line } == true &&
                 enclosingFunction(call) == owner &&
                 call.arguments.any { argument -> argument is Reference && argument.name.localName == name }
@@ -47,7 +47,7 @@ fun addJavaLocalMapSummaries(result: TranslationResult): JavaMapSummaryStats {
         val stopLine = minOf(reassignment, escape)
         if (stopLine != Int.MAX_VALUE) unsupported++
         val operations = calls.filter { call ->
-            call.location?.artifactLocation?.fileName == file &&
+            call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it > line && it < stopLine } == true &&
                 nearestBlock(call) == block &&
                 (call.base as? Reference)?.name?.localName == name
