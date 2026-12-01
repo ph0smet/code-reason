@@ -9,6 +9,7 @@ import io.github.blindhacker99.codereason.analysis.EntryPoint
 import io.github.blindhacker99.codereason.analysis.EvidenceChainBuilder
 import io.github.blindhacker99.codereason.analysis.RawFinding
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.analysis.QueryAssessment
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -23,6 +24,8 @@ internal data class PrimitiveTaskResult(
     val verdict: String,
     val detail: String,
     val durationMs: Double,
+    val assessment: QueryAssessment? = null,
+    val assessmentBytes: Int? = null,
 )
 
 @Serializable
@@ -111,18 +114,18 @@ internal object OwaspPrimitiveTasks {
                         "direct_call" -> task.outcome(target in source.callees, "observed",
                             "direct CPG call edge", started)
                         "call_slice" -> {
-                            val slice = navigator.slice(source, "forward", 3, 500)
+                            val slice = navigator.slice(source, "forward", 3, 500, target)
                             val found = slice.nodes.any { it.function.nodeId == target.id.toString() }
-                            val status = if (!found && (slice.truncated || slice.unresolvedCalls.isNotEmpty())) "unresolved" else "observed"
+                            val status = if (!found && slice.assessment?.outcome == "unknown") "unresolved" else "observed"
                             task.outcome(found, status,
-                                "slice nodes=${slice.nodes.size}; truncated=${slice.truncated}; gaps=${slice.unresolvedCalls.size}", started)
+                                "slice nodes=${slice.nodes.size}; truncated=${slice.truncated}; gaps=${slice.unresolvedCalls.size}", started, slice.assessment)
                         }
                         else -> {
                             val paths = navigator.paths(listOf(source), target, 3, 10, 1000)
                             val found = paths.paths.isNotEmpty()
                             val status = if (!found && paths.status == "incomplete") "unresolved" else "observed"
                             task.outcome(found, status,
-                                "path status=${paths.status}; truncated=${paths.truncated}; gaps=${paths.unresolvedCalls.size}", started)
+                                "path status=${paths.status}; truncated=${paths.truncated}; gaps=${paths.unresolvedCalls.size}", started, paths.assessment)
                         }
                     }
                 }
@@ -132,11 +135,11 @@ internal object OwaspPrimitiveTasks {
                     if (source == null || target == null) {
                         task.outcome(null, "unresolved", "call node not uniquely resolved", started)
                     } else {
-                        val walk = traverseDataflow(source, "forward", 10_000, result)
+                        val walk = traverseDataflow(source, "forward", 10_000, result, target)
                         val found = target in walk.reachable
-                        val status = if (!found && (walk.truncated || walk.stoppedAt.isNotEmpty())) "unresolved" else "observed"
+                        val status = if (!found && walk.assessment?.outcome == "unknown") "unresolved" else "observed"
                         task.outcome(found, status,
-                            "DFG nodes=${walk.reachable.size}; truncated=${walk.truncated}; gaps=${walk.stoppedAt.size}; inferred-context transitions rejected=${walk.inferredContextTransitionsSuppressed}", started)
+                            "DFG nodes=${walk.reachable.size}; truncated=${walk.truncated}; gaps=${walk.stoppedAt.size}; inferred-context transitions rejected=${walk.inferredContextTransitionsSuppressed}", started, walk.assessment)
                     }
                 }
                 "evidence" -> {
@@ -195,6 +198,7 @@ internal object OwaspPrimitiveTasks {
         status: String,
         detail: String,
         started: Long,
+        assessment: QueryAssessment? = null,
     ): PrimitiveTaskResult {
         val verdict = when {
             status == "skipped" -> "skipped"
@@ -205,6 +209,7 @@ internal object OwaspPrimitiveTasks {
             else -> "tn"
         }
         return PrimitiveTaskResult(id, primitive, expected, observed, verdict, detail,
-            (System.nanoTime() - started) / 1_000_000.0)
+            (System.nanoTime() - started) / 1_000_000.0, assessment,
+            assessment?.let { json.encodeToString(it).toByteArray(Charsets.UTF_8).size })
     }
 }

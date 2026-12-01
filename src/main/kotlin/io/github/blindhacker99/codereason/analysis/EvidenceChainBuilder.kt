@@ -18,7 +18,6 @@ class EvidenceChainBuilder {
     fun buildChain(finding: RawFinding, catalogFinding: Boolean = true): EvidenceChain {
         val steps = finding.pathNodes.mapIndexed { index, node ->
             val next = finding.pathNodes.getOrNull(index + 1)
-            val edge = next?.let { target -> node.nextDFGEdges.firstOrNull { it.end == target } }
             EvidenceStep(
                 step = index + 1,
                 nodeId = node.id.toString(),
@@ -27,23 +26,7 @@ class EvidenceChainBuilder {
                 file = node.location?.artifactLocation?.fileName,
                 line = node.location?.region?.startLine,
                 explanation = explainNode(node, index, finding, catalogFinding),
-                edgeToNext = next?.let {
-                    DfgEdgeEvidence(
-                        observed = edge != null,
-                        provenance = when {
-                            edge == null -> "missing_in_current_graph"
-                            edge.labels.any { it.startsWith("code-reason:") } -> "code_reason_summary"
-                            edge.functionSummary -> "cpg_function_summary"
-                            else -> "cpg_dataflow"
-                        },
-                        edgeType = edge?.let { it::class.simpleName },
-                        granularity = edge?.granularity?.let { it::class.simpleName },
-                        contextSensitive = edge is ContextSensitiveDataflow,
-                        functionSummary = edge?.functionSummary == true,
-                        inferredEndpoint = node.isInferred || it.isInferred,
-                        labels = edge?.labels?.sorted().orEmpty(),
-                    )
-                },
+                edgeToNext = next?.let { dataflowEdgeEvidence(node, it) },
             )
         }
 
@@ -147,4 +130,24 @@ class EvidenceChainBuilder {
             )
         }
     }
+}
+
+/** Edge provenance shared by traces and endpoint reachability witnesses. */
+fun dataflowEdgeEvidence(from: Node, to: Node): DfgEdgeEvidence {
+    val edge = from.nextDFGEdges.firstOrNull { it.end == to }
+    return DfgEdgeEvidence(
+        observed = edge != null,
+        provenance = when {
+            edge == null -> "missing_in_current_graph"
+            edge.labels.any { it.startsWith("code-reason:") } -> "code_reason_summary"
+            edge.functionSummary -> "cpg_function_summary"
+            else -> "cpg_dataflow"
+        },
+        edgeType = edge?.let { it::class.simpleName },
+        granularity = edge?.granularity?.let { it::class.simpleName },
+        contextSensitive = edge is ContextSensitiveDataflow,
+        functionSummary = edge?.functionSummary == true,
+        inferredEndpoint = from.isInferred || to.isInferred,
+        labels = edge?.labels?.sorted().orEmpty(),
+    )
 }

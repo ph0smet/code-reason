@@ -42,8 +42,9 @@ class AnalysisResultsIntegrationTest {
         val chain = traceAndBuildChain(source, sink, "custom", EvidenceChainBuilder())
 
         assertFalse(chain.reachable)
-        assertEquals("incomplete", chain.status)
-        assertTrue(chain.stoppedAt.isNotEmpty())
+        assertEquals("not_found", chain.status)
+        assertEquals("no_path_in_analyzed_graph", chain.assessment?.outcome)
+        assertTrue(chain.assessment!!.incidentalGaps.isNotEmpty())
         assertEquals(0, chain.pathLength)
         assertTrue(chain.steps.isEmpty())
         assertFalse(chain.sanitizationEvaluated)

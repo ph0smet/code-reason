@@ -3,6 +3,9 @@ package io.github.blindhacker99.codereason.tools
 import de.fraunhofer.aisec.cpg.graph.Node
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
+import io.github.blindhacker99.codereason.analysis.QueryAssessment
+import io.github.blindhacker99.codereason.analysis.dataflowEdgeEvidence
+import io.github.blindhacker99.codereason.model.DfgEdgeEvidence
 import io.github.blindhacker99.codereason.model.AnalysisGap
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -24,6 +27,8 @@ data class QueryDataflowPayload(
     val direction: String? = null,
     @Description("Maximum number of nodes to return in the reachable set. Default: 50.")
     val maxNodes: Int? = null,
+    @Description("Optional endpoint for a witnessed path, scoped no-path, or target-specific unknown assessment.")
+    val targetSelector: DataflowSelector? = null,
 )
 
 @Serializable
@@ -49,6 +54,9 @@ data class QueryDataflowResult(
     val truncated: Boolean,
     val inferredContextTransitionsSuppressed: Int,
     val stoppedAtTruncated: Boolean,
+    val assessment: QueryAssessment? = null,
+    val witnessNodes: List<DataflowNodeInfo> = emptyList(),
+    val witnessEdges: List<DfgEdgeEvidence> = emptyList(),
 )
 
 fun Server.addQueryDataflowTool() {
@@ -59,6 +67,7 @@ fun Server.addQueryDataflowTool() {
                 "via DFG edges in the specified direction. Use forward to see where data flows to " +
                 "(e.g., from a source). Use backward to see where data comes from (e.g., into a sink). " +
                 "Returns from inferred library bodies into unrelated concrete functions are excluded and reported as gaps. " +
+                "Use targetSelector for a target-specific assessment and witnessed graph path. " +
                 "Use selector for a sourceAnchorId, function parameter, or indexed call argument. Ambiguous selectors return JSON candidates. " +
                 "Requires reason_analyze_project first. " +
                 "A finished traversal describes the current CPG graph, not proof that an unmodeled flow is impossible.",
@@ -79,7 +88,11 @@ fun Server.addQueryDataflowTool() {
             return@addTool CallToolResult(content = listOf(TextContent(Json.encodeToString(selection.issue))))
         }
         val startNode = selection.node!!
-        val traversal = traverseDataflow(startNode, directionStr, maxNodes, result)
+        val targetSelection = payload.targetSelector?.let { resolveDataflowSelector(result, it, "target") }
+        if (targetSelection?.issue != null) return@addTool CallToolResult(
+            content = listOf(TextContent(Json.encodeToString(targetSelection.issue)))
+        )
+        val traversal = traverseDataflow(startNode, directionStr, maxNodes, result, targetSelection?.node)
 
         val startInfo = nodeToInfo(startNode)
         val reachableInfos = traversal.reachable
@@ -91,11 +104,16 @@ fun Server.addQueryDataflowTool() {
             direction = directionStr,
             totalReachable = traversal.reachable.size,
             reachableNodes = reachableInfos,
-            status = if (traversal.truncated || traversal.stoppedAt.isNotEmpty()) "incomplete" else "finished",
+            status = traversal.assessment?.outcome ?: if (traversal.truncated || traversal.stoppedAt.isNotEmpty()) "incomplete" else "finished",
             stoppedAt = traversal.stoppedAt,
             truncated = traversal.truncated,
             inferredContextTransitionsSuppressed = traversal.inferredContextTransitionsSuppressed,
             stoppedAtTruncated = traversal.stoppedAtTruncated,
+            assessment = traversal.assessment,
+            witnessNodes = traversal.witness.map(::nodeToInfo),
+            witnessEdges = traversal.witness.zipWithNext().map { (a, b) ->
+                if (directionStr == "forward") dataflowEdgeEvidence(a, b) else dataflowEdgeEvidence(b, a)
+            },
         )
 
         CallToolResult(content = listOf(TextContent(Json.encodeToString(queryResult))))
