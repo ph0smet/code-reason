@@ -140,7 +140,7 @@ def record(client, name, tool, arguments, repeats, expected_assessment=None):
             "medianMs": round(statistics.median(x["wallMs"] for x in measurements), 3),
             "minMs": min(x["wallMs"] for x in measurements),
             "maxMs": max(x["wallMs"] for x in measurements),
-            "outcome": outcome}
+            "outcome": outcome}, result
 
 
 def run(args):
@@ -177,14 +177,21 @@ def run(args):
         pet = roots["petclinic"] / "src/main/java"
         flask = roots["flask"] / "examples/tutorial/flaskr"
         for name, source in (("petclinic", pet), ("flask", flask)):
-            analyzed, analysis = client.tool("reason_analyze_project", {"path": str(source)})
+            analysis_arguments = {"path": str(source)}
+            if name == "petclinic" and args.java_classpath:
+                analysis_arguments["dependencyContext"] = {"projectRoot": str(roots[name]), "javaClasspathFile": str(args.java_classpath.resolve())}
+            if name == "flask" and args.python_environment:
+                analysis_arguments["dependencyContext"] = {"projectRoot": str(source.parent), "pythonEnvironment": str(args.python_environment.resolve())}
+            analyzed, analysis = client.tool("reason_analyze_project", analysis_arguments)
             if analyzed.get("status") != "ok":
                 raise RuntimeError(f"{name} analysis failed: {analyzed}")
             steps = []
             def step(label, tool, arguments, expected_assessment=None):
-                steps.append(record(client, label, tool, arguments, args.repeats, expected_assessment))
+                measurement, value = record(client, label, tool, arguments, args.repeats, expected_assessment)
+                steps.append(measurement)
+                return value
 
-            step("discover HTTP handlers", "reason_find_entry_points", {"filter": "http"})
+            discovered = step("discover HTTP handlers", "reason_find_entry_points", {"filter": "http"})
             if name == "petclinic":
                 controller = "OwnerController.java"
                 repository = "OwnerRepository.java"
@@ -206,14 +213,19 @@ def run(args):
                 step("trace request parameter evidence", "reason_trace_taint_path",
                      {"sourceSelector": source_selector, "sinkSelector": sink_selector})
             else:
+                matches = [entry for entry in discovered["entryPoints"]
+                           if entry["functionName"].split(".")[-1] == "update" and entry["file"].endswith("/blog.py")]
+                if len(matches) != 1:
+                    raise RuntimeError(f"Flask update handler not uniquely discovered: {matches}")
+                handler = matches[0]
                 step("inspect handler callees", "reason_find_callees",
-                     {"functionName": "update"})
+                     {"file": handler["file"], "line": handler["line"]})
                 step("slice handler calls", "reason_slice_call_graph",
-                     {"functionName": "update",
+                     {"functionId": handler["functionId"],
                       "maxDepth": 3, "maxFunctions": 100})
                 step("trace handler to helper", "reason_find_call_paths",
-                     {"sourceFunctionName": "update", "targetFunctionName": "get_post",
-                      "maxDepth": 3})
+                     {"sourceFunctionId": handler["functionId"], "targetFunctionName": "get_post",
+                      "targetFile": str(source / "blog.py"), "targetLine": 28, "maxDepth": 3})
                 resolved, resolver_measurement = client.tool(
                     "reason_resolve_location", {"file": "auth.py", "line": 54}
                 )
@@ -246,7 +258,7 @@ def run(args):
             reports.append({"repository": name, "revision": revision(roots[name]),
                             "analysis": analysis, "analysisOutcome": {
                                 key: analyzed.get(key) for key in
-                                ("filesAnalyzed", "totalNodes", "calls", "coverageStatus")},
+                                ("filesAnalyzed", "totalNodes", "calls", "coverageStatus", "sourceFilesWithoutGraph", "libraryModels")},
                             "steps": steps})
 
         report = {
@@ -285,6 +297,8 @@ if __name__ == "__main__":
                         default=ROOT / "build/install/code-reason/bin/code-reason")
     parser.add_argument("--output", type=Path,
                         default=ROOT / "build/reports/mcp-workload/results.json")
+    parser.add_argument("--java-classpath", type=Path)
+    parser.add_argument("--python-environment", type=Path)
     parser.add_argument("--repeats", type=int, default=5)
     arguments = parser.parse_args()
     if arguments.repeats < 1 or arguments.repeats > 20:

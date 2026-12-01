@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
@@ -150,15 +152,15 @@ internal fun traceAndBuildChain(
     var pathNodes = extractFirstPath(queryResult)
     var pathRejected = pathNodes != null && context?.crosses(pathNodes) == true
     if (pathRejected) {
-        val sourceFile = sourceNode.location?.artifactLocation?.fileName
-        if (sourceFile != null && sinkNode.location?.artifactLocation?.fileName == sourceFile) {
+        val sourceFile = sourceNode.location?.artifactLocation?.sourcePath
+        if (sourceFile != null && sinkNode.location?.artifactLocation?.sourcePath == sourceFile) {
             val localResult = dataFlow(
                 startNode = sourceNode,
                 direction = Forward(GraphToFollow.DFG),
                 type = May,
                 scope = Interprocedural(),
                 earlyTermination = { candidate ->
-                    stopForWork() || candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
+                    stopForWork() || candidate.location?.artifactLocation?.sourcePath?.let { it != sourceFile } == true
                 },
                 predicate = { it == sinkNode },
             )
@@ -183,7 +185,8 @@ internal fun traceAndBuildChain(
         val answer = assessment("cpg_context_and_field_sensitive_dfg", listOf(sourceNode), sinkNode,
             emptyList(), diagnosticAnswer.relevantGaps + queryGap, diagnosticAnswer.incidentalGaps,
             diagnosticAnswer.budgets + QueryBudget("cpg_query_node_visits", maxQueryWork, queryVisits, queryLimited),
-            diagnosticAnswer.assumptions.drop(4) + "CPG's context- and field-sensitive query must supply an extractable path with observed edges.", disagreement)
+            diagnosticAnswer.assumptions.drop(4) + "CPG's context- and field-sensitive query must supply an extractable path with observed edges.", disagreement,
+            modelsConsidered = diagnosticAnswer.modelsConsidered)
         val incomplete = answer.outcome == "unknown"
         return EvidenceChain(
             source = EvidenceChainBuilder.toLocationInfo(MatchedNode(sourceNode, customSpec(sourceNode))),
@@ -242,7 +245,8 @@ internal fun traceAndBuildChain(
         assessment = assessment("cpg_context_and_field_sensitive_dfg", listOf(sourceNode), sinkNode,
             pathNodes, chain.analysisGaps, emptyList(),
             listOf(QueryBudget("cpg_query_node_visits", maxQueryWork, queryVisits, queryLimited)),
-            listOf("CPG's default context- and field-sensitive dataFlow query supplied this witness.")),
+            listOf("CPG's default context- and field-sensitive dataFlow query supplied this witness."),
+            modelDependencies = chain.modelsUsed),
         limitations = chain.limitations + "SANITIZATION_NOT_EVALUATED",
         reasoning = ReasoningInfo(
             queryTreeSummary = "A data-flow path was found in the current graph. Sanitization was not evaluated for this trace query.",

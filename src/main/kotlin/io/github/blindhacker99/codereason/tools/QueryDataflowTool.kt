@@ -1,9 +1,12 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.graph.Node
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.github.blindhacker99.codereason.analysis.traverseDataflow
 import io.github.blindhacker99.codereason.analysis.QueryAssessment
+import io.github.blindhacker99.codereason.analysis.SemanticModelReference
 import io.github.blindhacker99.codereason.analysis.dataflowEdgeEvidence
 import io.github.blindhacker99.codereason.model.DfgEdgeEvidence
 import io.github.blindhacker99.codereason.model.AnalysisGap
@@ -57,6 +60,7 @@ data class QueryDataflowResult(
     val assessment: QueryAssessment? = null,
     val witnessNodes: List<DataflowNodeInfo> = emptyList(),
     val witnessEdges: List<DfgEdgeEvidence> = emptyList(),
+    val modelsTraversed: List<SemanticModelReference> = emptyList(),
 )
 
 fun Server.addQueryDataflowTool() {
@@ -112,6 +116,7 @@ fun Server.addQueryDataflowTool() {
             assessment = traversal.assessment,
             witnessNodes = traversal.witness.map(::nodeToInfo),
             witnessEdges = traversal.witnessEdges.map { dataflowEdgeEvidence(it.start, it.end, it) },
+            modelsTraversed = traversal.modelsTraversed,
         )
 
         CallToolResult(content = listOf(TextContent(Json.encodeToString(queryResult))))
@@ -128,7 +133,7 @@ private fun nodeToInfo(node: Node): DataflowNodeInfo {
         sourceAnchorId = sourceAnchorId(node),
         nodeType = node::class.simpleName,
         code = node.code?.take(100),
-        file = node.location?.artifactLocation?.fileName,
+        file = node.location?.artifactLocation?.sourcePath,
         line = node.location?.region?.startLine,
         dfgNextCount = node.nextDFG.size,
         dfgPrevCount = node.prevDFG.size,

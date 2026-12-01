@@ -1,6 +1,7 @@
 package io.github.blindhacker99.codereason.model
 
 import kotlinx.serialization.Serializable
+import io.github.blindhacker99.codereason.analysis.SemanticModelReference
 
 @Serializable
 data class EvidenceStep(
@@ -25,6 +26,7 @@ data class DfgEdgeEvidence(
     val functionSummary: Boolean,
     val inferredEndpoint: Boolean,
     val labels: List<String> = emptyList(),
+    val models: List<SemanticModelReference> = emptyList(),
 )
 
 @Serializable
@@ -63,4 +65,5 @@ data class EvidenceChain(
     val coverageStatus: String = "partial",
     val limitations: List<String> = emptyList(),
     val assessment: io.github.blindhacker99.codereason.analysis.QueryAssessment? = null,
+    val modelsUsed: List<SemanticModelReference> = emptyList(),
 )

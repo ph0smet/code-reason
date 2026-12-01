@@ -17,7 +17,7 @@ fun addPythonForEachSummaries(result: TranslationResult): PythonForEachSummarySt
     var added = 0
     var skipped = 0
     for (loop in result.nodes.filterIsInstance<ForEach>()) {
-        if (loop.location?.artifactLocation?.fileName?.endsWith(".py") != true) continue
+        if (loop.location?.artifactLocation?.sourcePath?.endsWith(".py") != true) continue
         val variable = loop.variable as? Reference ?: continue
         val declaration = variable.refersTo ?: continue
         val bodyReferences = references.asSequence().filter { ref ->

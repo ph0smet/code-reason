@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.graph.*
 
 internal fun candidateNodesAtLocation(
@@ -7,7 +9,7 @@ internal fun candidateNodesAtLocation(
     file: String,
     line: Int,
 ): List<Node> = result.nodes.filter { node ->
-    node.location?.artifactLocation?.fileName?.endsWith(file) == true &&
+    node.location?.artifactLocation?.sourcePath?.endsWith(file) == true &&
         node.location?.region?.startLine == line
 }
 /** Resolve an exact node, or return all same-line candidates to make ambiguity visible. */

@@ -70,7 +70,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
         val sources = findMatchingNodes(catalog.sources)
         val sinks = findMatchingNodes(catalog.sinks)
         val extension = if (catalog.language.name == "JAVA") ".java" else ".py"
-        val calls = result.calls.filter { it.location?.artifactLocation?.fileName?.endsWith(extension) == true }
+        val calls = result.calls.filter { it.location?.artifactLocation?.sourcePath?.endsWith(extension) == true }
         val gaps = calls.mapNotNull { call ->
             val reason = when {
                 call.invokes.isEmpty() -> "NO_TARGET"
@@ -78,12 +78,12 @@ class TaintAnalyzer(private val result: TranslationResult) {
                 else -> return@mapNotNull null
             }
             AnalysisGap(call.id.toString(), reason, call.code?.take(160),
-                call.location?.artifactLocation?.fileName, call.location?.region?.startLine)
+                call.location?.artifactLocation?.sourcePath, call.location?.region?.startLine)
         }
         fun example(match: MatchedNode) = CatalogMatchLocation(
             spec = match.spec.fqn,
             nodeId = match.node.id.toString(),
-            file = match.node.location?.artifactLocation?.fileName,
+            file = match.node.location?.artifactLocation?.sourcePath,
             line = match.node.location?.region?.startLine,
             code = match.node.code?.take(160),
         )
@@ -166,11 +166,11 @@ class TaintAnalyzer(private val result: TranslationResult) {
             if (queryResult.value) {
                 val hitSinks = extractHitSinks(queryResult, sinkNodes)
                 val localAlternatives = linkedSetOf<MatchedNode>()
-                val sourceFile = source.node.location?.artifactLocation?.fileName
+                val sourceFile = source.node.location?.artifactLocation?.sourcePath
                 for ((sink, pathNodes) in hitSinks) {
                     val decision = record(source, sink, pathNodes, queryResult)
                     if (decision == PathDecision.INFERRED_CONTEXT && sourceFile != null &&
-                        sink.node.location?.artifactLocation?.fileName == sourceFile) {
+                        sink.node.location?.artifactLocation?.sourcePath == sourceFile) {
                         localAlternatives.add(sink)
                     }
                 }
@@ -184,7 +184,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
                         type = May,
                         scope = Interprocedural(),
                         earlyTermination = { candidate ->
-                            candidate.location?.artifactLocation?.fileName?.let { it != sourceFile } == true
+                            candidate.location?.artifactLocation?.sourcePath?.let { it != sourceFile } == true
                         },
                         predicate = { candidate -> candidate === sink.node },
                     )
@@ -211,7 +211,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
 
         for (spec in specs) {
             val extension = if (spec.language.name == "JAVA") ".java" else ".py"
-            fun inLanguage(node: Node) = node.location?.artifactLocation?.fileName?.endsWith(extension) == true
+            fun inLanguage(node: Node) = node.location?.artifactLocation?.sourcePath?.endsWith(extension) == true
             when (spec.kind) {
                 TaintKind.SOURCE -> {
                     if (spec.fqn != "flask.request.form.__getitem__") {
@@ -320,12 +320,12 @@ class TaintAnalyzer(private val result: TranslationResult) {
         val builder = (conversion.base as? Reference)?.refersTo as? Variable ?: return@any false
         if (builder.type.name.toString() != "java.lang.StringBuilder") return@any false
         val owner = enclosingFunction(conversion) ?: return@any false
-        val file = conversion.location?.artifactLocation?.fileName ?: return@any false
+        val file = conversion.location?.artifactLocation?.sourcePath ?: return@any false
         val end = conversion.location?.region?.startLine ?: return@any false
         val start = builder.location?.region?.startLine ?: return@any false
         val reset = memberCalls.filter { call ->
             call.name.localName == "setLength" && enclosingFunction(call) === owner &&
-                call.location?.artifactLocation?.fileName == file &&
+                call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it in (start + 1)..<end } == true &&
                 (call.base as? Reference)?.refersTo === builder &&
                 ((call.arguments.singleOrNull() as? Literal<*>)?.value as? Number)?.toLong() == 0L
@@ -333,7 +333,7 @@ class TaintAnalyzer(private val result: TranslationResult) {
         val resetLine = reset.location?.region?.startLine ?: return@any false
         memberCalls.none { call ->
             call.name.localName in setOf("append", "insert", "replace") &&
-                enclosingFunction(call) === owner && call.location?.artifactLocation?.fileName == file &&
+                enclosingFunction(call) === owner && call.location?.artifactLocation?.sourcePath == file &&
                 call.location?.region?.startLine?.let { it in (resetLine + 1)..<end } == true &&
                 (call.base as? Reference)?.refersTo === builder
         }

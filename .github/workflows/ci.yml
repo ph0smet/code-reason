@@ -62,10 +62,31 @@ jobs:
       - name: Real application task benchmark
         run: ./gradlew realAppBenchmark --no-daemon
 
+      - name: Cache application Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-petclinic-dependencies-${{ hashFiles('build/real-app-benchmarks/petclinic/pom.xml') }}
+
+      - name: Prepare build-aware application dependencies
+        run: bash scripts/prepare-real-app-dependencies.sh
+
+      - name: Build-aware application task benchmark
+        run: >-
+          ./gradlew realAppBenchmark --no-daemon
+          -PrealAppJavaClasspath="$PWD/build/real-app-dependencies/petclinic-classpath.txt"
+          -PrealAppPythonEnvironment="$PWD/build/real-app-dependencies/flaskr"
+          -PrealAppRequireModels=true
+          -PrealAppBenchmarkOutput=build/reports/dependency-context/results.json
+
       - name: MCP stdio workload benchmark
         run: |
           ./gradlew installDist --no-daemon
           python3 scripts/benchmark-mcp-workload.py --repeats 5
+          python3 scripts/benchmark-mcp-workload.py --repeats 5 \
+            --java-classpath build/real-app-dependencies/petclinic-classpath.txt \
+            --python-environment build/real-app-dependencies/flaskr \
+            --output build/reports/dependency-mcp-workload/results.json
 
       - name: Upload benchmark report
         if: always()
@@ -105,4 +126,15 @@ jobs:
         with:
           name: code-reason-cpg-inferred-returns
           path: build/reports/cpg-inferred-returns/*.json
+          if-no-files-found: warn
+
+      - name: Upload dependency-context benchmark reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reason-dependency-context
+          path: |
+            build/reports/dependency-context/results.*
+            build/reports/dependency-mcp-workload/results.*
+            build/real-app-dependencies/flaskr-install.json
           if-no-files-found: warn

@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -47,7 +49,7 @@ fun Server.addResolveLocationTool() {
                     sourceAnchorId = sourceAnchorId(node),
                     nodeType = node::class.simpleName,
                     code = node.code?.take(160),
-                    file = node.location?.artifactLocation?.fileName,
+                    file = node.location?.artifactLocation?.sourcePath,
                     line = node.location?.region?.startLine,
                     dfgNextCount = node.nextDFG.size,
                     dfgPrevCount = node.prevDFG.size,

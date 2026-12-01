@@ -60,6 +60,8 @@ A typical loop runs in three phases:
 
 The agent provides the *intent* and high-level reasoning; code-reason provides structured evidence from the current graph, including observed resolution limits.
 
+Project analysis can use an exported Java build classpath or an existing Python environment, with exact dependency versions/hashes and [versioned model evidence](docs/dependency-context.md). Source-only mode remains available.
+
 ## Tools
 
 code-reason exposes twelve MCP tools, grouped by purpose:

@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.TranslationResult
 import de.fraunhofer.aisec.cpg.graph.Node
 import de.fraunhofer.aisec.cpg.graph.calls
@@ -103,7 +105,7 @@ internal fun resolveDataflowSelector(
                 (selector.functionName == null || function.name.toString() == selector.functionName ||
                     function.name.localName == selector.functionName) &&
                 matchesLocation(function, selector.file, selector.line)
-        }.sortedWith(compareBy({ it.location?.artifactLocation?.fileName ?: "" }, { it.location?.region?.startLine ?: 0 }, { it.name.toString() }))
+        }.sortedWith(compareBy({ it.location?.artifactLocation?.sourcePath ?: "" }, { it.location?.region?.startLine ?: 0 }, { it.name.toString() }))
         if (functions.isEmpty()) return issue("not_found", "No matching function found in the current analysis")
         if (functions.size > 1) return issue("ambiguous", "${functions.size} matching functions; add file+line or functionId",
             functions.map { candidate(it, "function", parameterCount = it.parameters.size) })
@@ -132,7 +134,7 @@ internal fun resolveDataflowSelector(
                 (selector.callName == null || call.name.toString() == selector.callName ||
                     call.name.localName == selector.callName) &&
                 matchesLocation(call, selector.file, selector.line)
-        }.sortedWith(compareBy({ it.location?.artifactLocation?.fileName ?: "" }, { it.location?.region?.startLine ?: 0 }, { it.name.toString() }, { it.id.toString() }))
+        }.sortedWith(compareBy({ it.location?.artifactLocation?.sourcePath ?: "" }, { it.location?.region?.startLine ?: 0 }, { it.name.toString() }, { it.id.toString() }))
         if (calls.isEmpty()) return issue("not_found", "No matching call found in the current analysis")
         if (calls.size > 1) return issue("ambiguous", "${calls.size} matching call sites; add callId or file+line",
             calls.map { candidate(it, "call", argumentCount = it.arguments.size) })
@@ -155,7 +157,7 @@ internal fun resolveDataflowSelector(
 }
 
 private fun matchesLocation(node: Node, file: String?, line: Int?): Boolean =
-    file == null || (node.location?.artifactLocation?.fileName?.endsWith(file) == true &&
+    file == null || (node.location?.artifactLocation?.sourcePath?.endsWith(file) == true &&
         node.location?.region?.startLine == line)
 
 private fun candidate(
@@ -174,7 +176,7 @@ private fun candidate(
         else -> null
     },
     code = node.code?.take(160),
-    file = node.location?.artifactLocation?.fileName,
+    file = node.location?.artifactLocation?.sourcePath,
     line = node.location?.region?.startLine,
     position = position,
     parameterCount = parameterCount,

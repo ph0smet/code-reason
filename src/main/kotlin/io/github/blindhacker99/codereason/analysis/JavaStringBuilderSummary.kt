@@ -55,21 +55,21 @@ fun addJavaStringBuilderSummaries(result: TranslationResult): JavaStringBuilderS
     }
 
     for (variable in result.nodes.filterIsInstance<Variable>()) {
-        val file = variable.location?.artifactLocation?.fileName ?: continue
+        val file = variable.location?.artifactLocation?.sourcePath ?: continue
         if (!file.endsWith(".java")) continue
         val construction = (variable.initializer as? New)?.initializer as? Construction ?: continue
         if (construction.type.name.toString() != "java.lang.StringBuilder" || construction.arguments.size != 1) continue
         val owner = enclosingFunction(variable) ?: continue
         val start = variable.location?.region?.startLine ?: continue
         val conversions = memberCalls.filter { call ->
-            call.name.localName == "toString" && call.location?.artifactLocation?.fileName == file &&
+            call.name.localName == "toString" && call.location?.artifactLocation?.sourcePath == file &&
                 enclosingFunction(call) === owner && rootVariable(call.base) === variable &&
                 call.location?.region?.startLine?.let { it > start } == true
         }
         for (conversion in conversions) {
             val end = conversion.location?.region?.startLine ?: continue
             val operations = memberCalls.filter { call ->
-                call.location?.artifactLocation?.fileName == file && enclosingFunction(call) === owner &&
+                call.location?.artifactLocation?.sourcePath == file && enclosingFunction(call) === owner &&
                     call.location?.region?.startLine?.let { it in (start + 1)..end } == true &&
                     rootVariable(call.base) === variable
             }
@@ -81,12 +81,12 @@ fun addJavaStringBuilderSummaries(result: TranslationResult): JavaStringBuilderS
                 continue
             }
             val reassigned = assignments.any { assignment ->
-                assignment.location?.artifactLocation?.fileName == file && enclosingFunction(assignment) === owner &&
+                assignment.location?.artifactLocation?.sourcePath == file && enclosingFunction(assignment) === owner &&
                     assignment.location?.region?.startLine?.let { it in (start + 1)..end } == true &&
                     assignment.lhs.any { it is Reference && it.refersTo === variable }
             }
             val escaped = allCalls.any { call ->
-                call.location?.artifactLocation?.fileName == file && enclosingFunction(call) === owner &&
+                call.location?.artifactLocation?.sourcePath == file && enclosingFunction(call) === owner &&
                     call.location?.region?.startLine?.let { it in (start + 1)..end } == true &&
                     call.arguments.any { it is Reference && it.refersTo === variable }
             }

@@ -2,6 +2,10 @@ package io.github.blindhacker99.codereason.model
 
 import de.fraunhofer.aisec.cpg.passes.Description
 import io.github.blindhacker99.codereason.analysis.EntryPointOverride
+import io.github.blindhacker99.codereason.analysis.DependencyContextOptions
+import io.github.blindhacker99.codereason.analysis.DependencyContextReport
+import io.github.blindhacker99.codereason.analysis.LibraryModelApplication
+import io.github.blindhacker99.codereason.analysis.SemanticModelDefinition
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,6 +16,8 @@ data class AnalyzeProjectPayload(
     val languages: List<String>? = null,
     @Description("Optional exact include/exclude rules for framework entrypoints. Applied to entrypoint and default call-path queries until the next analysis.")
     val entryPointOverrides: List<EntryPointOverride>? = null,
+    @Description("Optional build-aware Java classpath/source roots and existing Python environment. No dependency installation or build command runs in the server.")
+    val dependencyContext: DependencyContextOptions? = null,
 )
 
 @Serializable
@@ -73,4 +79,7 @@ data class AnalyzeProjectResult(
     val javaProcessBuilderListSummaryConstructorsSkipped: Int = 0,
     val javaStringBuilderSummaryEdges: Int = 0,
     val javaStringBuilderSummaryBuildersSkipped: Int = 0,
+    val dependencyContext: DependencyContextReport? = null,
+    val semanticModels: List<SemanticModelDefinition> = emptyList(),
+    val libraryModels: List<LibraryModelApplication> = emptyList(),
 )

@@ -15,7 +15,7 @@ data class JavaBinaryTransformSummaryStats(val edgesAdded: Int)
 fun addJavaBinaryTransformSummaries(result: TranslationResult): JavaBinaryTransformSummaryStats {
     var added = 0
     for (call in result.nodes.filterIsInstance<Call>()) {
-        if (call.location?.artifactLocation?.fileName?.endsWith(".java") != true) continue
+        if (call.location?.artifactLocation?.sourcePath?.endsWith(".java") != true) continue
         val input: Node = when {
             call is MemberCall && call.name.toString() == "java.lang.String.getBytes" &&
                 call.arguments.isEmpty() -> call.base as? Node ?: continue

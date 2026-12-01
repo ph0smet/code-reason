@@ -20,21 +20,21 @@ fun addJavaServletParameterMapSummaries(result: TranslationResult): JavaServletP
     var skipped = 0
     for (variable in result.nodes.filterIsInstance<Variable>()) {
         val source = variable.initializer as? Call ?: continue
-        if (source.location?.artifactLocation?.fileName?.endsWith(".java") != true ||
+        if (source.location?.artifactLocation?.sourcePath?.endsWith(".java") != true ||
             source.name.toString() != "javax.servlet.http.HttpServletRequest.getParameterMap") continue
         val owner = enclosingFunction(variable) ?: continue
-        val file = variable.location?.artifactLocation?.fileName
+        val file = variable.location?.artifactLocation?.sourcePath
         val start = variable.location?.region?.startLine ?: continue
         val name = variable.name.localName
         val uses = calls.filter { call ->
-            call.location?.artifactLocation?.fileName == file && enclosingFunction(call) === owner &&
+            call.location?.artifactLocation?.sourcePath == file && enclosingFunction(call) === owner &&
                 call.location?.region?.startLine?.let { it > start } == true &&
                 (call.base as? Reference)?.refersTo === variable
         }.sortedWith(compareBy({ it.location?.region?.startLine ?: Int.MAX_VALUE },
             { it.location?.region?.startColumn ?: Int.MAX_VALUE }))
         if (uses.size > 100) { skipped++; continue }
         val reassignment = assignments.asSequence().filter { assignment ->
-            assignment.location?.artifactLocation?.fileName == file && enclosingFunction(assignment) === owner &&
+            assignment.location?.artifactLocation?.sourcePath == file && enclosingFunction(assignment) === owner &&
                 assignment.location?.region?.startLine?.let { it > start } == true &&
                 Regex("""^\s*${Regex.escape(name)}\s*=""").containsMatchIn(assignment.code.orEmpty())
         }.mapNotNull { it.location?.region?.startLine }.minOrNull() ?: Int.MAX_VALUE

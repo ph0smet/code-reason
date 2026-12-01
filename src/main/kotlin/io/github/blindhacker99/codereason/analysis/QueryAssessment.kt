@@ -24,6 +24,8 @@ data class QueryAssessment(
     val assumptions: List<String>,
     val explanation: String,
     val runtimeReachabilityProven: Boolean,
+    val modelsUsed: List<SemanticModelReference> = emptyList(),
+    val modelsConsidered: List<SemanticModelReference> = emptyList(),
 )
 
 internal val graphAssumptions = listOf(
@@ -43,6 +45,8 @@ internal fun assessment(
     budgets: List<QueryBudget>,
     extraAssumptions: List<String> = emptyList(),
     queryDisagreement: Boolean = false,
+    modelDependencies: List<SemanticModelReference> = emptyList(),
+    modelsConsidered: List<SemanticModelReference> = emptyList(),
 ): QueryAssessment {
     val outcome = when {
         witness.isNotEmpty() -> "witnessed_path"
@@ -55,11 +59,11 @@ internal fun assessment(
             "witnessed_path" -> "A path with observed edges connects the selected endpoints in this graph."
             "unknown" -> "No accepted witness was found; target-relevant uncertainty, a query disagreement, or a work limit prevents a scoped negative answer."
             else -> "No path connects the selected endpoints in the analyzed graph under the stated assumptions. Incidental gaps do not change this scoped answer."
-        }, runtimeReachabilityProven = false)
+        }, runtimeReachabilityProven = false, modelsUsed = modelDependencies, modelsConsidered = modelsConsidered)
 }
 
 internal fun gapAt(node: Node, reason: String) = AnalysisGap(node.id.toString(), reason,
-    node.code?.take(160), node.location?.artifactLocation?.fileName, node.location?.region?.startLine)
+    node.code?.take(160), node.location?.artifactLocation?.sourcePath, node.location?.region?.startLine)
 
 internal val dynamicCallNames = setOf("invoke", "forName", "getMethod", "getDeclaredMethod", "loadClass",
     "__import__", "import_module", "getattr", "eval")

@@ -1,5 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
+import io.github.blindhacker99.codereason.analysis.sourcePath
+
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.passes.Description
@@ -75,7 +77,7 @@ fun Server.addFindCallersTool() {
 
                 CallerInfo(
                     callerFunction = callerFunc.name.toString(),
-                    callerFile = callerFunc.location?.artifactLocation?.fileName,
+                    callerFile = callerFunc.location?.artifactLocation?.sourcePath,
                     callerLine = callerFunc.location?.region?.startLine,
                     callSiteCode = callSite?.code?.take(100),
                     callSiteLine = callSite?.location?.region?.startLine,
@@ -84,7 +86,7 @@ fun Server.addFindCallersTool() {
 
             FindCallersResult(
                 targetFunction = targetFunc.name.toString(),
-                targetFile = targetFunc.location?.artifactLocation?.fileName,
+                targetFile = targetFunc.location?.artifactLocation?.sourcePath,
                 targetLine = targetFunc.location?.region?.startLine,
                 totalCallers = callerInfos.size,
                 callers = callerInfos,
@@ -114,7 +116,7 @@ internal fun resolveTargetFunctions(
 
     if (file != null && line != null) {
         return result.functions.filter { func ->
-            func.location?.artifactLocation?.fileName?.endsWith(file) == true &&
+            func.location?.artifactLocation?.sourcePath?.endsWith(file) == true &&
                 func.location?.region?.startLine == line
         }
     }

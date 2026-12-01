@@ -16,6 +16,7 @@ data class DataflowTraversalResult(
     val witness: List<Node> = emptyList(),
     val assessment: QueryAssessment? = null,
     val witnessEdges: List<Dataflow> = emptyList(),
+    val modelsTraversed: List<SemanticModelReference> = emptyList(),
 )
 
 /** Pass a result for the inferred-call guard; without one this walks the raw CPG DFG. */
@@ -129,7 +130,11 @@ fun traverseDataflow(
         }
     }
     val truncated = queue.isNotEmpty() || stateLimit || exploredEdges >= maxEdges || filter?.callDepthLimited == true
+    val provenanceEdges = if (target != null) (reachable + targetCone + start).asSequence()
+        .flatMap { it.nextDFGEdges.asSequence() }.take(maxEdges + 1).toList() else emptyList()
+    val consideredModels = provenanceEdges.take(maxEdges).flatMap(::modelsForEdge).distinct()
     val budgets = listOf(
+        QueryBudget("model_provenance_edges", maxEdges, minOf(provenanceEdges.size, maxEdges), provenanceEdges.size > maxEdges, affectsAnswer = false),
         QueryBudget("reachable_nodes", maxNodes, reachable.size, truncated && reachable.size >= maxNodes),
         QueryBudget("call_context_depth", filter?.maxCallDepth ?: 64, filter?.maxObservedCallDepth ?: 0, filter?.callDepthLimited == true),
         QueryBudget("context_states", maxStates, visitedStates, stateLimit || (truncated && visitedStates >= maxStates)),
@@ -145,7 +150,9 @@ fun traverseDataflow(
         target?.let { assessment("cpg_dfg_$direction", listOf(start), it, witness,
             relevant.values.toList(), incidental.values.toList(), budgets,
             listOf(if (result != null) "Callsite push/pop contexts on CPG edges are honored, with a conservative inferred-caller guard when context is missing."
-                else "Raw CPG data-flow edges are traversed without code-reason's inferred-call guard.")) }, witnessEdges)
+                else "Raw CPG data-flow edges are traversed without code-reason's inferred-call guard."),
+            modelDependencies = witnessEdges.flatMap(::modelsForEdge).distinct(),
+            modelsConsidered = consideredModels) }, witnessEdges, parentEdges.values.flatMap(::modelsForEdge).distinct())
 }
 
 private fun classifyGap(node: Node): AnalysisGap? {

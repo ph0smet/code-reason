@@ -22,30 +22,30 @@ fun addJavaProcessBuilderListSummaries(result: TranslationResult): JavaProcessBu
     var added = 0
     var skipped = 0
     for (builder in result.nodes.filterIsInstance<Construction>()) {
-        if (builder.location?.artifactLocation?.fileName?.endsWith(".java") != true ||
+        if (builder.location?.artifactLocation?.sourcePath?.endsWith(".java") != true ||
             builder.type.name.toString() != "java.lang.ProcessBuilder" || builder.arguments.size != 1) continue
         val argument = builder.arguments[0] as? Reference ?: continue
         val variable = argument.refersTo as? Variable ?: continue
         if (!listConstructor.matches(variable.initializer?.code?.filterNot(Char::isWhitespace).orEmpty())) continue
         val owner = enclosingFunction(builder) ?: continue
         if (enclosingFunction(variable) !== owner) continue
-        val file = builder.location?.artifactLocation?.fileName
+        val file = builder.location?.artifactLocation?.sourcePath
         val start = variable.location?.region?.startLine ?: continue
         val end = builder.location?.region?.startLine ?: continue
         val operations = calls.filter { call ->
-            call.location?.artifactLocation?.fileName == file && enclosingFunction(call) === owner &&
+            call.location?.artifactLocation?.sourcePath == file && enclosingFunction(call) === owner &&
                 call.location?.region?.startLine?.let { it in (start + 1)..<end } == true &&
                 (call.base as? Reference)?.refersTo === variable
         }.sortedWith(compareBy({ it.location?.region?.startLine ?: Int.MAX_VALUE },
             { it.location?.region?.startColumn ?: Int.MAX_VALUE }))
         if (operations.size > 100) { skipped++; continue }
         val reassigned = assignments.any { assignment ->
-            assignment.location?.artifactLocation?.fileName == file && enclosingFunction(assignment) === owner &&
+            assignment.location?.artifactLocation?.sourcePath == file && enclosingFunction(assignment) === owner &&
                 assignment.location?.region?.startLine?.let { it in (start + 1)..<end } == true &&
                 Regex("""^\s*${Regex.escape(variable.name.localName)}\s*=""").containsMatchIn(assignment.code.orEmpty())
         }
         val escaped = allCalls.any { call ->
-            call.location?.artifactLocation?.fileName == file && enclosingFunction(call) === owner &&
+            call.location?.artifactLocation?.sourcePath == file && enclosingFunction(call) === owner &&
                 call.location?.region?.startLine?.let { it in (start + 1)..<end } == true &&
                 call.arguments.any { it is Reference && it.refersTo === variable }
         }

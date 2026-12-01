@@ -89,6 +89,7 @@ fun Server.addScanInjectionsTool() {
                         sanitizerPresent = raw.sanitized,
                         summary = buildSummary(raw, chain),
                         evidenceChainPreview = preview,
+                        modelsUsed = chain.modelsUsed,
                     )
                 val previous = allFindings[findingId]
                 if (previous == null || (previous.sanitizerPresent && !finding.sanitizerPresent) ||
