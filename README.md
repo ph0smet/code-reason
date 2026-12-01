@@ -165,3 +165,5 @@ Apache 2.0. See [`LICENSE`](./LICENSE).
 Built on [Fraunhofer AISEC's Code Property Graph](https://github.com/Fraunhofer-AISEC/cpg).
 
 Focused dispatch, callback, reflection and alias evaluations, explicit unknowns, and the independent analyzer comparison are in [docs/hard-semantics.md](docs/hard-semantics.md).
+
+The frozen three-application benchmark uses a Python 3.14 JEP bridge because the pinned FastAPI source uses 3.14 syntax; see [the source-version scope](docs/real-app-benchmark.md).
