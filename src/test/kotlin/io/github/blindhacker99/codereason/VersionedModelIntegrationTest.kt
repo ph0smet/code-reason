@@ -19,7 +19,7 @@ class VersionedModelIntegrationTest {
             val edge = modeled.first()
             val walk = traverseDataflow(edge.start, "forward", 1000, analysis.result, edge.end)
             assertEquals("witnessed_path", walk.assessment?.outcome)
-            assertTrue(walk.assessment!!.modelsUsed.any { it.id == "python-list-append" && it.version == "1" })
+            assertTrue(walk.assessment!!.modelsUsed.any { it.id == "python-list-append" && it.version == "2" })
             assertTrue(walk.witnessEdges.flatMap(::modelsForEdge).any { it.id == "python-list-append" })
         } finally { analysis.context.executedFrontends.forEach { it.cleanup() } }
     }

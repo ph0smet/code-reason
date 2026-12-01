@@ -1,6 +1,8 @@
 package io.github.blindhacker99.codereason.tools
 
 import io.github.blindhacker99.codereason.analysis.sourcePath
+import io.github.blindhacker99.codereason.analysis.invokedFunctions
+import io.github.blindhacker99.codereason.analysis.ownedCalls
 
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
@@ -62,11 +64,11 @@ fun Server.addFindCalleesTool() {
         }
 
         val allResults = targetFunctions.map { targetFunc ->
-            val calleeFunctions = targetFunc.callees
+            val calleeFunctions = targetFunc.invokedFunctions
 
             // Map each callee to its call site within the target function
             val calleeInfos = calleeFunctions.map { calleeFunc ->
-                val callSite = targetFunc.calls.find { call ->
+                val callSite = targetFunc.ownedCalls.find { call ->
                     call.invokes.any { it == calleeFunc }
                 }
 

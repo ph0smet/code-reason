@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "analyzer": "Semgrep CE default OSS scan",
+  "version": "1.187.0",
+  "scope": "Focused parameter-to-selected-command-argument questions; no call-graph equivalence or general accuracy claim",
+  "fixtures": {
+    "java/DeferredCallbacks.java": "af7c16f398160179bf68d86d88cc666372419866e60c211227047a10ed9c37ef",
+    "java/DispatchHandlers.java": "3a1beb42f7ec9b6c54f998e3d93b6f8c4fc12005ae2d921cac49aa7bb36363e8",
+    "java/ReflectivePlugins.java": "0eb5d44a87687c010eb2fc9f09a64cbe0926eab3a3f6ef4205a170a2068e757c",
+    "java/SharedCommand.java": "89e7547b755dcb01dae5a5e37b47562ac1057bb0837946e009565e25ef501229",
+    "python/deferred_tasks.py": "e55cf17b6cdffffeb389bc961caf37013caccf5d8b44472044499e469fad2378",
+    "python/ordinary_exec.py": "9cdcfa58739460bd790e9eb2ff6e66614a92d557582e81de741aaf46e25df065",
+    "python/plugin_pipeline.py": "91dd6ca5176df27f7744eb0a8c82dbc267a4e97c9fa161a7f632ac058e946919",
+    "python/shared_state.py": "efc8b21ccfa6879aed4043e0d29db762132bd8c7b298c6837eb2549c6d7c947f"
+  },
+  "comparisons": [
+    {
+      "mode": "basic",
+      "ruleSha256": "533340831934dcc4790b12c78b53026162b4b8174fe08402e95d1180a9e4f446",
+      "wallMs": 1010.3801250224933,
+      "rawJsonBytes": 8723,
+      "filesScanned": 8,
+      "errors": [],
+      "findings": [
+        {
+          "file": "java/DeferredCallbacks.java",
+          "line": 6,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DeferredCallbacks.java",
+          "line": 9,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 12,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 16,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 19,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/ReflectivePlugins.java",
+          "line": 3,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "python/deferred_tasks.py",
+          "line": 7,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/deferred_tasks.py",
+          "line": 10,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 16,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 20,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 24,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 28,
+          "rule": "python-parameter-to-command"
+        }
+      ]
+    },
+    {
+      "mode": "containers",
+      "ruleSha256": "2301c4c16360a7418610955e567f205c1a617a3466440d486e91b2e87447149b",
+      "wallMs": 959.6305839950219,
+      "rawJsonBytes": 9762,
+      "filesScanned": 8,
+      "errors": [],
+      "findings": [
+        {
+          "file": "java/DeferredCallbacks.java",
+          "line": 6,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DeferredCallbacks.java",
+          "line": 9,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 12,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 16,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/DispatchHandlers.java",
+          "line": 19,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/ReflectivePlugins.java",
+          "line": 3,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "java/SharedCommand.java",
+          "line": 30,
+          "rule": "java-parameter-to-command"
+        },
+        {
+          "file": "python/deferred_tasks.py",
+          "line": 7,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/deferred_tasks.py",
+          "line": 10,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 16,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 20,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 24,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/plugin_pipeline.py",
+          "line": 28,
+          "rule": "python-parameter-to-command"
+        },
+        {
+          "file": "python/shared_state.py",
+          "line": 31,
+          "rule": "python-parameter-to-command"
+        }
+      ]
+    }
+  ]
+}

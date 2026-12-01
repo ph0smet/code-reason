@@ -47,6 +47,9 @@ jobs:
       - name: Labeled benchmark
         run: ./gradlew benchmark --no-daemon
 
+      - name: Focused hard-semantics evaluation
+        run: ./gradlew hardSemanticsBenchmark --no-daemon
+
       - name: Compare CPG inferred-return semantics
         run: bash scripts/compare-cpg-inferred-returns.sh
 
@@ -137,4 +140,12 @@ jobs:
             build/reports/dependency-context/results.*
             build/reports/dependency-mcp-workload/results.*
             build/real-app-dependencies/flaskr-install.json
+          if-no-files-found: warn
+
+      - name: Upload focused hard-semantics report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reason-hard-semantics
+          path: build/reports/hard-semantics/*.json
           if-no-files-found: warn

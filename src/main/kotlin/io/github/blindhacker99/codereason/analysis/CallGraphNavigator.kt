@@ -185,6 +185,8 @@ class CallGraphNavigator(private val result: TranslationResult) {
             val relevance = when {
                 hasUnboundedDynamicBoundary(call) -> "DYNAMIC_TARGET_NOT_BOUNDED"
                 callbackMayEnter(call, cone) -> "CALLBACK_CANDIDATE_ON_TARGET_CONE"
+                hasDeclaredBodylessTarget(call) -> if (declaredDispatchMayEnter(call, cone))
+                    "DECLARED_OVERRIDE_CANDIDATE_ON_TARGET_CONE" else null
                 call.name.localName in coneNames || call.invokes.any { it in cone } -> "CANDIDATE_ON_TARGET_CALL_CONE"
                 else -> null
             }
@@ -211,12 +213,12 @@ class CallGraphNavigator(private val result: TranslationResult) {
     }
 
     private fun neighbors(function: Function, direction: String): List<Function> =
-        (if (direction == "forward") function.callees else result.callersOf(function))
+        (if (direction == "forward") function.invokedFunctions else result.invocationCallersOf(function))
             .distinct()
             .sortedWith(functionOrder)
 
     private fun edge(caller: Function, callee: Function): CallGraphEdge {
-        val callSite = caller.calls.firstOrNull { call -> call.invokes.any { it == callee } }
+        val callSite = caller.ownedCalls.firstOrNull { call -> call.invokes.any { it == callee } }
         return CallGraphEdge(
             callerId = caller.id.toString(),
             calleeId = callee.id.toString(),
@@ -228,11 +230,12 @@ class CallGraphNavigator(private val result: TranslationResult) {
         )
     }
 
-    private fun unresolved(owner: Function): List<UnresolvedCall> = owner.calls.mapNotNull { call ->
+    private fun unresolved(owner: Function): List<UnresolvedCall> = owner.ownedCalls.mapNotNull { call ->
         val reason = when {
             hasDynamicOrCallbackBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
             call.invokes.isEmpty() -> "NO_TARGET"
             call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"
+            hasDeclaredBodylessTarget(call) -> "DECLARED_DISPATCH_WITHOUT_BODY"
             else -> return@mapNotNull null
         }
         UnresolvedCall(

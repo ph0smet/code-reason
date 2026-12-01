@@ -1,6 +1,8 @@
 package io.github.blindhacker99.codereason.tools
 
 import io.github.blindhacker99.codereason.analysis.sourcePath
+import io.github.blindhacker99.codereason.analysis.invocationCallersOf
+import io.github.blindhacker99.codereason.analysis.ownedCalls
 
 import de.fraunhofer.aisec.cpg.graph.*
 import de.fraunhofer.aisec.cpg.graph.declarations.Function
@@ -62,7 +64,7 @@ fun Server.addFindCallersTool() {
         }
 
         val allResults = targetFunctions.map { targetFunc ->
-            val callerFunctions = result.callersOf(targetFunc)
+            val callerFunctions = result.invocationCallersOf(targetFunc)
 
             // Also find the specific call sites (Call nodes that invoke this function)
             val callSites = result.calls.filter { call ->
@@ -72,7 +74,7 @@ fun Server.addFindCallersTool() {
             val callerInfos = callerFunctions.map { callerFunc ->
                 // Find the specific call site(s) within this caller
                 val callSite = callSites.find { call ->
-                    callerFunc.calls.contains(call)
+                    callerFunc.ownedCalls.contains(call)
                 }
 
                 CallerInfo(

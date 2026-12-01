@@ -2,6 +2,7 @@ package io.github.blindhacker99.codereason.analysis
 
 import de.fraunhofer.aisec.cpg.TranslationManager
 import de.fraunhofer.aisec.cpg.graph.edges.flows.Dataflow
+import de.fraunhofer.aisec.cpg.graph.declarations.Function
 import de.fraunhofer.aisec.cpg.graph.expressions.Call
 import java.io.File
 import kotlinx.serialization.Serializable
@@ -23,10 +24,11 @@ data class SemanticModelReference(
 
 /** These versions identify the model implementation, independently of dependency versions. */
 val semanticModelDefinitions: List<SemanticModelDefinition> = listOf(
-    SemanticModelDefinition("python-list-append", "1", "Python list", "Same function, direct append to later uses; stops at direct mutations/reassignment. Standard-list semantics assumed; aliases/custom containers not proven."),
-    SemanticModelDefinition("python-local-list-index", "1", "Python list", "Initially empty local list, literal indices, one lexical block, at most 100 operations; stops at escape/reassignment/unsupported mutation."),
+    SemanticModelDefinition("java-concrete-dispatch-refinement", "1", "Java source semantics", "Suppress a generic interface argument/result shortcut only when all CPG call candidates are concrete bodies or their overridden declarations. Unseen implementations remain outside the graph scope."),
+    SemanticModelDefinition("python-list-append", "2", "Python list", "Same function, direct append to later uses; stops at direct mutations/reassignment or direct alias escape. Standard-list semantics assumed; hidden aliases/custom containers not proven."),
+    SemanticModelDefinition("python-local-list-index", "2", "Python list", "Initially empty local list, literal indices, one lexical block, at most 100 operations; stops at direct alias/escape/reassignment/unsupported mutation."),
     SemanticModelDefinition("python-foreach-element", "1", "Python iterable", "Same resolved loop variable, loop body before overwrite, at most 100 uses; iterable element may-flow, not execution feasibility."),
-    SemanticModelDefinition("java-local-list-index", "1", "Java collections", "Local empty ArrayList/LinkedList with standard semantics, literal index, one block, at most 100 operations; stops at escape/reassignment/unsupported mutation."),
+    SemanticModelDefinition("java-local-list-index", "2", "Java collections", "Local empty ArrayList/LinkedList with standard semantics, literal index, one block, at most 100 operations; stops at direct alias/escape/reassignment/unsupported mutation."),
     SemanticModelDefinition("java-local-map-key", "1", "Java collections", "Local empty standard map, literal keys and direct operations, at most 100 operations; aliases/custom maps not proven."),
     SemanticModelDefinition("java-content-conversion", "1", "Java String/URLDecoder/Commons Codec", "Exact supported content operations; may content-dependence only, not equality, successful decoding or sanitization."),
     SemanticModelDefinition("java-stringbuilder-content", "1", "Java StringBuilder", "Local direct operations, at most 100, stops on escape/reassignment/unsupported mutation; bounded suffix replacement only."),
@@ -53,6 +55,9 @@ fun modelsForEdge(edge: Dataflow): List<SemanticModelReference> {
     val call = edge.end as? Call
     return when {
         edge.functionSummary -> listOf(SemanticModelReference("cpg-function-summary", cpgModelVersion, null))
+        listOf(edge.start, edge.end).any { it is Function && !it.isInferred && it.body == null } ||
+            (call != null && edge.start in call.arguments && hasDeclaredBodylessTarget(call)) ->
+            listOf(SemanticModelReference("cpg-declared-bodyless-propagation", cpgModelVersion, null))
         edge.start.isInferred || edge.end.isInferred ||
             (call != null && (call.invokes.isEmpty() || call.invokes.all { it.isInferred })) ->
             listOf(SemanticModelReference("cpg-opaque-call-propagation", cpgModelVersion, null))
@@ -62,5 +67,6 @@ fun modelsForEdge(edge: Dataflow): List<SemanticModelReference> {
 
 fun semanticModelCatalog(): List<SemanticModelDefinition> = semanticModelDefinitions + listOf(
     SemanticModelDefinition("cpg-function-summary", cpgModelVersion, "CPG", "CPG-supplied function-summary edges; inspect call gaps and assumptions. Not a validated runtime library contract."),
+    SemanticModelDefinition("cpg-declared-bodyless-propagation", cpgModelVersion, "CPG", "Propagation through a source declaration without a body, including abstract/interface methods. Possible dependence, not a resolved concrete implementation."),
     SemanticModelDefinition("cpg-opaque-call-propagation", cpgModelVersion, "CPG", "Inferred bodies or opaque call argument/result propagation. Possible dependence in the graph, not a proven library implementation."),
 )
