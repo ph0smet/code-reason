@@ -186,7 +186,8 @@ class RealAppBenchmarkTest {
             if (name == "fullstack") {
                 val represented = result.components.flatMap { it.translationUnits }
                     .mapNotNull { it.location?.artifactLocation?.sourcePath }.toSet()
-                require(files.all { it.path in represented }) { "Some reviewed third-app source files have no translation unit" }
+                val missing = files.filter { it.path !in represented }
+                require(missing.isEmpty()) { "Reviewed third-app files without translation units: ${missing.map { it.relativeTo(sourceRoot) }}; represented=${represented.sorted()}" }
             }
             val heap = ManagementFactory.getMemoryMXBean().heapMemoryUsage.used
             val entries = EntryPointFinder(result).findEntryPoints("http")

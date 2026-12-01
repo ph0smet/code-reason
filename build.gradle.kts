@@ -100,6 +100,7 @@ tasks.register<Test>("realAppBenchmark") {
     useJUnitPlatform()
     include("**/RealAppBenchmarkTest.class")
     maxHeapSize = "4g"
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     jepLibraryPath.orNull?.let { jvmArgs("-Djava.library.path=$it") }
     systemProperty("realAppBenchmark.root", providers.gradleProperty("realAppBenchmarkRoot")
         .orElse(layout.buildDirectory.dir("real-app-benchmarks").map { it.asFile.absolutePath }).get())
