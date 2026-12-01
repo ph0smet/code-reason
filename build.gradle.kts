@@ -67,6 +67,7 @@ val jepLibraryPath = providers.gradleProperty("jepLibraryPath")
     .orElse(providers.environmentVariable("JEP_LIBRARY_PATH"))
 
 tasks.test {
+    inputs.dir("experiments/cpg-inferred-returns/fixtures")
     useJUnitPlatform()
     exclude("**/LabeledBenchmarkTest.class")
     exclude("**/OwaspRepositoryBenchmarkTest.class")

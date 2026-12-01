@@ -111,9 +111,7 @@ fun Server.addQueryDataflowTool() {
             stoppedAtTruncated = traversal.stoppedAtTruncated,
             assessment = traversal.assessment,
             witnessNodes = traversal.witness.map(::nodeToInfo),
-            witnessEdges = traversal.witness.zipWithNext().map { (a, b) ->
-                if (directionStr == "forward") dataflowEdgeEvidence(a, b) else dataflowEdgeEvidence(b, a)
-            },
+            witnessEdges = traversal.witnessEdges.map { dataflowEdgeEvidence(it.start, it.end, it) },
         )
 
         CallToolResult(content = listOf(TextContent(Json.encodeToString(queryResult))))

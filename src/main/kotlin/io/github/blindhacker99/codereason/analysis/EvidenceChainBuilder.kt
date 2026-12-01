@@ -2,6 +2,7 @@ package io.github.blindhacker99.codereason.analysis
 
 import de.fraunhofer.aisec.cpg.graph.Node
 import de.fraunhofer.aisec.cpg.graph.edges.flows.ContextSensitiveDataflow
+import de.fraunhofer.aisec.cpg.graph.edges.flows.Dataflow
 import de.fraunhofer.aisec.cpg.graph.declarations.Declaration
 import de.fraunhofer.aisec.cpg.graph.declarations.Parameter
 import de.fraunhofer.aisec.cpg.graph.declarations.Variable
@@ -133,8 +134,9 @@ class EvidenceChainBuilder {
 }
 
 /** Edge provenance shared by traces and endpoint reachability witnesses. */
-fun dataflowEdgeEvidence(from: Node, to: Node): DfgEdgeEvidence {
-    val edge = from.nextDFGEdges.firstOrNull { it.end == to }
+fun dataflowEdgeEvidence(from: Node, to: Node, selectedEdge: Dataflow? = null): DfgEdgeEvidence {
+    require(selectedEdge == null || (selectedEdge.start === from && selectedEdge.end === to))
+    val edge = selectedEdge ?: from.nextDFGEdges.firstOrNull { it.end == to }
     return DfgEdgeEvidence(
         observed = edge != null,
         provenance = when {
