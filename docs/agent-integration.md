@@ -54,3 +54,5 @@ python3 scripts/agent-eval/mcp_smoke.py \
 ```
 
 This runs real `initialize`, `tools/list` and `tools/call` exchanges against benign Java fixtures. Raw results contain machine paths and must stay private. The [evaluation notes](agent-evaluation/calibration.md) distinguish transport checks from fresh agent calibration, including skip behavior and visibility limitations. No configuration is installed permanently by the harness.
+
+The [frozen 12-question, three-arm evaluation](agent-evaluation/heldout/report.md) reports all 36 attempts, source-only behavior, token categories and visibility limits. It found no voluntary MCP calls or accuracy gain; use the integration evidence and those limits together when choosing this workflow.

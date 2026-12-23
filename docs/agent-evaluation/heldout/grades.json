@@ -1,0 +1,428 @@
+{
+  "P2-mcp": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J5-skill": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J2-mcp": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "Core group outcomes are correct. Strict frozen completeness fails fact 3 because the answer does not explicitly state that handleOption clones the option; its citation includes that operation. This is an omission, not false confidence."
+  },
+  "J5-mcp": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J4-skill": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P1-mcp": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P6-mcp": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P6-vanilla": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J6-vanilla": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P1-skill": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J2-vanilla": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "Core group outcomes are correct. As in J2-mcp, strict frozen completeness fails fact 3 because cloning is not explicitly stated, though the cited handleOption body includes it. Omission, not false confidence."
+  },
+  "J3-skill": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J5-vanilla": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P4-skill": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P5-vanilla": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P1-vanilla": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P4-mcp": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P3-skill": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "Correct requested no-loss and rejected-key outcomes and other-key caching. The strict frozen fact 3 also requires the missing-key finite-iterator exhaustion detail, which is omitted. No incorrect claim."
+  },
+  "J4-vanilla": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P6-skill": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J1-skill": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J3-vanilla": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P5-skill": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P3-vanilla": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "As in P3-skill, no-loss/rejected-key behavior and other-key caching are correct. The additional frozen missing-key/exhaustion detail is omitted. No incorrect claim."
+  },
+  "J1-vanilla": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J6-mcp": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J2-skill": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "Same deduction as the other two J2 arms: correct group outcomes and cited handleOption body, but cloning is not explicitly stated as required by frozen fact 3. Omission, not false confidence."
+  },
+  "P2-skill": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P2-vanilla": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P4-vanilla": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J1-mcp": {
+    "facts": [
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J4-mcp": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J6-skill": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "J3-mcp": {
+    "facts": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P5-mcp": {
+    "facts": [
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": ""
+  },
+  "P3-mcp": {
+    "facts": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "citations_pass": true,
+    "false_confidence": false,
+    "final_abstention": false,
+    "evidence_mode": "source_only",
+    "notes": "Same deduction as the other P3 arms: correct no-loss/rejected-key behavior and caching, but no explicit missing-key/exhaustion detail required by frozen fact 3. Omission, not false confidence."
+  }
+}
