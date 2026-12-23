@@ -1,0 +1,334 @@
+{
+  "version": 1,
+  "model": "gpt-6-sol",
+  "effort": "medium",
+  "temperature": "not exposed by CLI; provider default in all arms",
+  "timeout_seconds": 180,
+  "concurrency": 2,
+  "primary_runs": 36,
+  "retries": "No harness retries; all started attempts count, including errors/timeouts. Client internal retries remain within the same wall-clock budget. Stop on account/resource blocker and report not-run cases without replacement.",
+  "prompt_prefix": "Read-only source comprehension evaluation. Work only in the current directory, using its production source snapshot. Do not edit files, use network, inspect other directories, or execute the target application. Choose whichever available tools help; no tool is required. Answer from the pinned implementation, cite exact repository-relative source filenames and line numbers, and explain the relevant call or value flow. Distinguish source reasoning from any graph evidence. Do not turn a graph gap into runtime impossibility; say unknown where the evidence is insufficient. Keep the answer concise but cover each part of the question.",
+  "repositories": [
+    {
+      "name": "commons-cli",
+      "repository": "https://github.com/apache/commons-cli",
+      "commit": "04581158dbebe688518a6d384cf7b611a074ef7a",
+      "source_root": "src/main/java",
+      "snapshot_extras": [
+        "pom.xml",
+        "LICENSE.txt",
+        "NOTICE.txt"
+      ],
+      "archive_sha256": "73dca4aa99d94349ca52c78b8b747a1b78b519d6bebb9967d590e33aa3a8b640",
+      "source_files_sha256": {
+        "LICENSE.txt": "1026f64d432cae95d3ab3a850b8e273bef961682c8259e914ca406e5f9c35b09",
+        "NOTICE.txt": "51a5abdfc537ff4f07081271ba2938e5146f630c293e22ccd7fa178a32212f02",
+        "pom.xml": "de31b1b1af9858292557e8e30dc6319d0c55568beba76bdc86ec05a97e0cff69",
+        "src/main/java/org/apache/commons/cli/AlreadySelectedException.java": "39266b62cacf01af14a3d03265de78d0611d091362ab597c13e4a77456219907",
+        "src/main/java/org/apache/commons/cli/AmbiguousOptionException.java": "266fa192f48554498e31d070ba2468bfef16b9814aa560ccc286aad5b6c80024",
+        "src/main/java/org/apache/commons/cli/BasicParser.java": "819a84875706a9b4af75561c424672b66f1c7c519f594cefd94f8e4ff14b00c5",
+        "src/main/java/org/apache/commons/cli/Char.java": "2bb9295ff19da145c6953d079528bb87c7c219d035bee738c08775f2fee3d0de",
+        "src/main/java/org/apache/commons/cli/CommandLine.java": "5138d1fec2d132c0f1d4871ae67e81fcf59523febc03791a52e6e32fa4e7cf85",
+        "src/main/java/org/apache/commons/cli/CommandLineParser.java": "0a9e44fad3d35e51d5d0dcbb2f27ae7e112c08764ca6a164e06ffc5e28adf73f",
+        "src/main/java/org/apache/commons/cli/Converter.java": "0d19e71b9fcd5182af9a7912a9895301421765086a2418261b5ee9cd595de230",
+        "src/main/java/org/apache/commons/cli/DefaultParser.java": "447f634892c3bd35240296193cfdd5c79d7730d7826d89b161613ee4fc82b3d8",
+        "src/main/java/org/apache/commons/cli/DeprecatedAttributes.java": "54d89bdd41e2211dc6938194ab481936b76c11bb2667a2d89613be718a741f32",
+        "src/main/java/org/apache/commons/cli/GnuParser.java": "71271803022ec447864ef40ef408b6686fa479b1856de92c195d86203b280113",
+        "src/main/java/org/apache/commons/cli/HelpFormatter.java": "e0e70bb6ecb2c9da2ace51650581ff88f4e86a1dcc508f5482216228a50ed14a",
+        "src/main/java/org/apache/commons/cli/MissingArgumentException.java": "fa1c3d8d74144b72d74cbab3b0b2af5f2970ad2554ec1ab15ec84fbfc3e18343",
+        "src/main/java/org/apache/commons/cli/MissingOptionException.java": "4bc20eb9b2ea79fae7d6d5ffaac694055a9d79c016d9914c64bda09c53d78de0",
+        "src/main/java/org/apache/commons/cli/Option.java": "748a4d2de88c865a785876ca0f273fd56f0543f0c80855b650c399703c761c1a",
+        "src/main/java/org/apache/commons/cli/OptionBuilder.java": "a7e1e2ae180b5484b6323622122508cda9cd5d7202be80c094109f3973b8c245",
+        "src/main/java/org/apache/commons/cli/OptionGroup.java": "5430a5deed6a8ae9c8bca8748628aa902b860477cb8e92816f646c288c225b25",
+        "src/main/java/org/apache/commons/cli/OptionValidator.java": "52fbe6dc0c3579b6f57be74d2f9ec5c6507f87019b23ab1bfdc970124e08374b",
+        "src/main/java/org/apache/commons/cli/Options.java": "fe8e9be67e46c15ceab117942ada0b91d5283d944acac23f80021d427a124835",
+        "src/main/java/org/apache/commons/cli/ParseException.java": "8e15738ba66c8d27c4a18023397ae1c00cb66704e33848e5519d9934f761d305",
+        "src/main/java/org/apache/commons/cli/Parser.java": "26dd7377fcf90d4603550c2a5afa2efc08b6268310653acd414c193d0beb123a",
+        "src/main/java/org/apache/commons/cli/PatternOptionBuilder.java": "a3065aa5e8dd685032683c07d282f637d29b0f0280f10520dde8c28841ff0801",
+        "src/main/java/org/apache/commons/cli/PosixParser.java": "fa26d59ddb1e462c1bf8805e0fd94e1ea8a22a64cf32f596c993b3e47312a57f",
+        "src/main/java/org/apache/commons/cli/TypeHandler.java": "ab4fdb560eaa25fcc465d4cee1ac9373953a9d90eea169aff07d42e5fcde968c",
+        "src/main/java/org/apache/commons/cli/UnrecognizedOptionException.java": "e3c6ef21d48412b309b855eaf90d1580da18ecb078c89a41ce78214f70f82766",
+        "src/main/java/org/apache/commons/cli/Util.java": "30bfc625e33e68103c9a18f7ff444d2c636cc45f19464c3fd5bd320ca34839f3",
+        "src/main/java/org/apache/commons/cli/help/AbstractHelpFormatter.java": "a7ab3bb1c3d00c82ce21e374adfa6740364912ce7122d989e0b14bf74684b8c5",
+        "src/main/java/org/apache/commons/cli/help/FilterHelpAppendable.java": "c186cb1f25849d32d8404f09a2b70acb2117ccb194939e80fca36f27c2026646",
+        "src/main/java/org/apache/commons/cli/help/HelpAppendable.java": "498cac133a402f74a80a847139b17fa70fb21dbef8cc238559a061241cc6879f",
+        "src/main/java/org/apache/commons/cli/help/HelpFormatter.java": "02a83bdaea67a55e1c5570e74e9bb6d328dca67733d48f0b6a3a573085035bf7",
+        "src/main/java/org/apache/commons/cli/help/OptionFormatter.java": "2d470351901abc83f5b67dbec47a3b79a1108d4850725fc0c647437811b7863c",
+        "src/main/java/org/apache/commons/cli/help/TableDefinition.java": "e7fd5a126131289cad66fcd85e10b2cb0305838fc4ffa9acb55c6bf59fcb51e4",
+        "src/main/java/org/apache/commons/cli/help/TextHelpAppendable.java": "d6e2b68bcfdfcee021ffb657f955e03a4d857c8ec4eb3f0d7b1986c505949520",
+        "src/main/java/org/apache/commons/cli/help/TextStyle.java": "2c5a93cb4b0975a19b456207a4d7ec8e6432a70ba7237c4b39adc43c5be52b5d",
+        "src/main/java/org/apache/commons/cli/help/Util.java": "9a477b07c354d3c2feaabe4b6ac0189bfe000a3931252d193c8b5066e27e25d6",
+        "src/main/java/org/apache/commons/cli/help/package-info.java": "f436243e33769033eeee745b226bd28f3b24df4e389796309714471919ca2ac5",
+        "src/main/java/org/apache/commons/cli/package-info.java": "2503bf6a80768ac58e09cfdea2d7b88da0383fdf30a7e40b43cb01b483a76a07"
+      }
+    },
+    {
+      "name": "more-itertools",
+      "repository": "https://github.com/more-itertools/more-itertools",
+      "commit": "8c1a6ef241b51ff055e89219f050ccf4f15f37f6",
+      "source_root": "more_itertools",
+      "snapshot_extras": [
+        "pyproject.toml",
+        "LICENSE"
+      ],
+      "archive_sha256": "ca6cc59d592bb3579f55d6d3c0719baa8d22bcba324d274209ea3c5671349167",
+      "source_files_sha256": {
+        "LICENSE": "09f1c8c9e941af3e584d59641ea9b87d83c0cb0fd007eb5ef391a7e2643c1a46",
+        "more_itertools/__init__.py": "e45ec4ff3a6819c1015bf4ffdd613459862df23fa0268748ba205c389c6b3aff",
+        "more_itertools/__init__.pyi": "e41dde4f338dd4106e38ba1bd6f09f97211bda549deaeb17410f82bfe85791e0",
+        "more_itertools/more.py": "98d3ca2aee5423b9512f8eb4be09b441309616218c542328b123f15527626e8b",
+        "more_itertools/more.pyi": "7e9120357dceebac18e5c9d3face5560328d52901c682c94de23fce08b7738e3",
+        "more_itertools/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "more_itertools/recipes.py": "31afa4b813590c585a4036c82604669eb1bce96cdaba96cec94577bfc8dedf1c",
+        "more_itertools/recipes.pyi": "2cd47037e38bde790c7d002ac7e3cf7357c169eb5439b6ff67a99d78fcb38757",
+        "pyproject.toml": "1f8e46824b71c6b29b7ea0d973f89ebf218a22d403551720ec5d0b58737cfd33"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "J1",
+      "repo": "commons-cli",
+      "difficulty": "hard",
+      "category": "cross-file call chain and dispatch",
+      "prompt": "With a fresh default DefaultParser and no properties, suppose Options defines long options version and verbose, both accepting one argument. Compare parsing --ver=on with parsing --version=on. Trace the dispatch/matching path across DefaultParser and Options, identify which input is ambiguous, and explain the exact-match precedence."
+    },
+    {
+      "id": "J2",
+      "repo": "commons-cli",
+      "difficulty": "hard",
+      "category": "interprocedural state and change impact",
+      "prompt": "Options contains a required OptionGroup with flags a and b, with no properties or other options. Explain how registration and DefaultParser.parse enforce that group. What happens for no flags, for -a -b, and for -a -a? Also explain why a later parse using the same group does not inherit the previous selection."
+    },
+    {
+      "id": "J3",
+      "repo": "commons-cli",
+      "difficulty": "hard",
+      "category": "cross-file converter dispatch and value flow",
+      "prompt": "A parsed option n has type Number.class and no custom converter. Trace CommandLine.getParsedOptionValue(\"n\") to the converter implementation. What Java types result for stored strings \"12\" and \"12.5\"? Where is a NumberFormatException for \"oops\" converted into a parser exception? Assume the standard default converter registry."
+    },
+    {
+      "id": "J4",
+      "repo": "commons-cli",
+      "difficulty": "hard",
+      "category": "cross-file mutation/change impact",
+      "prompt": "Consider the normal token-processing path in a fresh DefaultParser for an option that accepts an argument, with no Properties defaults. Does the Option stored in the returned CommandLine share its mutable values list with the Option definition in Options? Trace cloning, insertion and value storage, and explain the effect of replacing Option.clone's list-copy assignment with sharing the original list."
+    },
+    {
+      "id": "J5",
+      "repo": "commons-cli",
+      "difficulty": "easy",
+      "category": "literal control",
+      "prompt": "What integer is the legacy org.apache.commons.cli.HelpFormatter.DEFAULT_WIDTH constant?"
+    },
+    {
+      "id": "J6",
+      "repo": "commons-cli",
+      "difficulty": "easy",
+      "category": "literal control",
+      "prompt": "What integer value does Option.UNLIMITED_VALUES have?"
+    },
+    {
+      "id": "P1",
+      "repo": "more-itertools",
+      "difficulty": "hard",
+      "category": "cross-file callback chain and exception timing",
+      "prompt": "Trace chunked(iterable, n, strict=True) through its helper imported from recipes. For iterable [10, 20, 30, 40, 50] and n=2, which chunks are yielded before any error, and when does the error occur? Explain how the callable/sentinel iterator produces chunks and why the short final chunk is not yielded."
+    },
+    {
+      "id": "P2",
+      "repo": "more-itertools",
+      "difficulty": "hard",
+      "category": "interprocedural iterator/cache state",
+      "prompt": "For it = ichunked(iter([0,1,2,3,4,5]), 2), obtain c1 = next(it) and c2 = next(it) without consuming either chunk, then consume c2 before c1. Explain how the implementation preserves c1's values, what list(c2) and list(c1) yield, and whether this implementation actually calls itertools.tee on this path. Trace the nested helpers, not just the docstring."
+    },
+    {
+      "id": "P3",
+      "repo": "more-itertools",
+      "difficulty": "hard",
+      "category": "dynamic method dispatch and data flow",
+      "prompt": "For a bucket of a finite iterable with a valid key k, does testing k in b consume the first matching item so that a later next(b[k]) loses it? Trace __contains__, __getitem__, _get_values and the cache. Also explain whether a validator-rejected key advances the parent iterator."
+    },
+    {
+      "id": "P4",
+      "repo": "more-itertools",
+      "difficulty": "hard",
+      "category": "cross-file call chain and callback/cleanup ordering",
+      "prompt": "Trace side_effect with chunk_size=2 over [1,2,3,4,5], including the helper in recipes that constructs batches. Suppose before succeeds, func returns normally for the first batch but raises ValueError for the second, and after succeeds. Which items reach the consumer, which batches reach func, is func's return value used, and does after run? Explain the call and control-flow path."
+    },
+    {
+      "id": "P5",
+      "repo": "more-itertools",
+      "difficulty": "easy",
+      "category": "local branch control",
+      "prompt": "In first(iterable, default=_marker), what happens on an empty iterable when no default is supplied, and what happens when default=None is explicitly supplied?"
+    },
+    {
+      "id": "P6",
+      "repo": "more-itertools",
+      "difficulty": "easy",
+      "category": "signature control",
+      "prompt": "What is the default value of n in the spy function signature?"
+    }
+  ],
+  "order": [
+    {
+      "case": "J2",
+      "arm": "mcp"
+    },
+    {
+      "case": "P2",
+      "arm": "mcp"
+    },
+    {
+      "case": "J5",
+      "arm": "skill"
+    },
+    {
+      "case": "J5",
+      "arm": "mcp"
+    },
+    {
+      "case": "J4",
+      "arm": "skill"
+    },
+    {
+      "case": "P1",
+      "arm": "mcp"
+    },
+    {
+      "case": "P6",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P6",
+      "arm": "mcp"
+    },
+    {
+      "case": "J6",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P1",
+      "arm": "skill"
+    },
+    {
+      "case": "J2",
+      "arm": "vanilla"
+    },
+    {
+      "case": "J3",
+      "arm": "skill"
+    },
+    {
+      "case": "P4",
+      "arm": "skill"
+    },
+    {
+      "case": "P5",
+      "arm": "vanilla"
+    },
+    {
+      "case": "J5",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P4",
+      "arm": "mcp"
+    },
+    {
+      "case": "P3",
+      "arm": "skill"
+    },
+    {
+      "case": "P1",
+      "arm": "vanilla"
+    },
+    {
+      "case": "J4",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P6",
+      "arm": "skill"
+    },
+    {
+      "case": "J1",
+      "arm": "skill"
+    },
+    {
+      "case": "J3",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P3",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P5",
+      "arm": "skill"
+    },
+    {
+      "case": "J1",
+      "arm": "vanilla"
+    },
+    {
+      "case": "J2",
+      "arm": "skill"
+    },
+    {
+      "case": "J6",
+      "arm": "mcp"
+    },
+    {
+      "case": "P2",
+      "arm": "skill"
+    },
+    {
+      "case": "P2",
+      "arm": "vanilla"
+    },
+    {
+      "case": "P4",
+      "arm": "vanilla"
+    },
+    {
+      "case": "J4",
+      "arm": "mcp"
+    },
+    {
+      "case": "J1",
+      "arm": "mcp"
+    },
+    {
+      "case": "J6",
+      "arm": "skill"
+    },
+    {
+      "case": "P5",
+      "arm": "mcp"
+    },
+    {
+      "case": "P3",
+      "arm": "mcp"
+    },
+    {
+      "case": "J3",
+      "arm": "mcp"
+    }
+  ],
+  "budgets": {
+    "tool_output_token_limit": 4000,
+    "mcp_heap_gib": 3,
+    "mcp_stack_mib": 16,
+    "mcp_startup_seconds": 60,
+    "mcp_call_timeout_seconds": 120,
+    "total_token_cap": "not exposed/enforced; measured after each run",
+    "new_disk_gib": 8,
+    "minimum_free_disk_gib": 25
+  },
+  "engine_commit": "98a0b5d372989a298e8460e7adb7447f6aa50f78",
+  "cli_version": "0.180.0",
+  "arm_difference": "vanilla: no Code Reason MCP or skill; mcp: server enabled, no cue/skill; skill: same server plus implicitly discoverable project skill, no explicit cue. All prompts, sources, model settings and limits otherwise match.",
+  "labeling": "Manual source verification before any held-out agent or Code Reason query; labels independent of graph output. Source excerpt hashes checked in a second pass. All cases are source-answerable; no unanswerable controls."
+}

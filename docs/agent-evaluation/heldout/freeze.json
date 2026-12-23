@@ -1,0 +1,15 @@
+{
+  "frozen_at_utc": "2026-12-23T23:12:41.162919+00:00",
+  "primary_runs_started": 0,
+  "files_sha256": {
+    "docs/agent-evaluation/heldout/manifest.json": "bc70d928fc3c120c1c326bec1e9052de6ba4bd0f3c7f0887db0d3aa7e3d9822d",
+    "docs/agent-evaluation/heldout/labels.json": "3978e3848032105ee05c85f2f179c0b48abede17f7349bec59f8cf50f8dcc0e6",
+    "docs/agent-evaluation/heldout/README.md": "ac9405181e4cb457cb22afaf44ac5a4ea55c58defd0a4037446f776e7e42285d",
+    "scripts/agent-eval/run.py": "0fc034dce7e560324e4660edc76189ea060d73ca9ebde845fac1b4a8552e8de4",
+    "scripts/agent-eval/wire_proxy.py": "c3a0d738f65b07007edc900918050872fab86c8b81245fd703f952d31b02e31a",
+    "scripts/agent-eval/fetch_sources.py": "cd07e700ee99088dbf1b28c61d049c851686f79a124b08f9624fe2f602d041a8",
+    ".agents/skills/code-reason-source-navigation/SKILL.md": "667a01aec8df7f21781e16107d8fd154a5368c8f5195bb7d01d1975748e7545a",
+    ".agents/skills/code-reason-source-navigation/agents/openai.yaml": "1dd0a33ca2388aed767d3949b3d193074b20abc2430999ec01ecf074e7c6dc75",
+    "build/install/code-reason/lib/code-reason-0.1.0.jar": "18939515d8b8552ba18a16642081c158efb5d322642ac8a4a2da4630a5952b98"
+  }
+}

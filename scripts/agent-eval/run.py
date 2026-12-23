@@ -15,10 +15,14 @@ import signal
 import subprocess
 import sys
 import time
+import threading
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SKILL = ROOT / '.agents/skills/code-reason-source-navigation'
+STOP = threading.Event()
+STOP_REASON = []
+
 TOOLS = ['reason_analyze_project', 'reason_find_callers', 'reason_find_callees',
          'reason_slice_call_graph', 'reason_find_call_paths', 'reason_query_dataflow',
          'reason_resolve_location']
@@ -46,6 +50,8 @@ def configuration(work, out, arm, launcher):
     settings = ['skills.bundled.enabled=false', 'features.plugins=false', 'features.apps=false',
                 'features.memories=false', 'features.multi_agent=false', 'features.multi_agent_v2=false',
                 'features.shell_snapshot=false', 'features.omit_skill_descriptions=true',
+                'memories.generate_memories=false', 'memories.use_memories=false',
+                'tool_output_token_limit=4000',
                 'sqlite_home=' + json.dumps(str(out / 'state')),
                 'skills.config=[' + ','.join('{path=' + json.dumps(p) + ',enabled=false}' for p in sorted(disabled)) + ']']
     if arm != 'vanilla':
@@ -64,6 +70,11 @@ def configuration(work, out, arm, launcher):
 def run_one(job, manifest, args):
     case = next(c for c in manifest['cases'] if c['id'] == job['case'])
     arm = job['arm']
+    if shutil.disk_usage(args.output).free < 25 * 1024**3:
+        STOP_REASON.append('Free disk below 25 GiB')
+        STOP.set()
+    if STOP.is_set():
+        return {'case': case['id'], 'arm': arm, 'not_run': True, 'blocker': STOP_REASON[0]}
     out = args.output / (case['id'] + '-' + arm)
     out.mkdir(parents=True, exist_ok=True)
     result_file = out / 'result.json'
@@ -132,8 +143,15 @@ def run_one(job, manifest, args):
               'wire_response_bytes': sum(r['bytes'] for r in responses),
               'discovery_events_observed': len(discovery), 'discovery_event_types': [i.get('type') for i in discovery],
               'shell_commands_observed': len(commands), 'files_read': None,
-              'initial_tool_schema_visibility': 'unobserved', 'cost_usd': None,
+              'skill_read_observed': any('cat .agents/skills/code-reason-source-navigation/SKILL.md' in i.get('command', '') for i in commands),
+              'initial_tool_schema_visibility': 'unobserved', 'voluntary_discovery_calls': None, 'cost_usd': None,
               'prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest()}
+    # Only stop the remaining queue on explicit account exhaustion/authentication errors.
+    error_events = [r for r in ev if r.get('type') in ('error', 'turn.failed')]
+    errors = json.dumps(error_events).lower()
+    if any(term in errors for term in ('usage limit', 'quota exceeded', 'insufficient_quota', 'authentication', 'unauthorized')):
+        STOP_REASON.append('Account/resource error in a recorded attempt; inspect its private stderr/events')
+        STOP.set()
     result_file.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps({k: result[k] for k in ('case', 'arm', 'complete', 'seconds', 'wire_tool_calls', 'timeout')}), flush=True)
     return result
@@ -152,6 +170,21 @@ def main():
     for name in ('sources', 'output', 'launcher'):
         setattr(args, name, getattr(args, name).resolve())
     manifest = json.loads(args.manifest.read_text())
+    freeze_path = args.manifest.parent / 'freeze.json'
+    if freeze_path.exists():
+        freeze = json.loads(freeze_path.read_text())
+        for relative, expected in freeze['files_sha256'].items():
+            actual = hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
+            if actual != expected:
+                raise RuntimeError('Frozen input changed: ' + relative)
+        for repo in manifest.get('repositories', []):
+            digest = hashlib.sha256()
+            for relative, expected in repo['source_files_sha256'].items():
+                file = args.sources / repo['name'] / relative
+                if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
+                    raise RuntimeError('Pinned source changed: ' + str(file))
+    if len(manifest['order']) > 36:
+        raise RuntimeError('Primary run limit exceeded')
     jobs = manifest['order']
     if args.only:
         jobs = [j for j in jobs if j['case'] + '-' + j['arm'] == args.only]
@@ -161,6 +194,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(lambda job: run_one(job, manifest, args), jobs))
     (args.output / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
+    if STOP.is_set():
+        print('BLOCKED: ' + STOP_REASON[0], flush=True)
 
 if __name__ == '__main__':
     main()

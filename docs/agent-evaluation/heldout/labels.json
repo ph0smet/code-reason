@@ -1,0 +1,375 @@
+{
+  "grading": "Manual per-fact 0/1 against frozen facts. Full answer correct requires all facts and no contradictory claim. Citation pass requires all nontrivial claims have accurate implementation anchors (function declaration anchors acceptable when the whole relevant body is clear); ranges may cover the evidence and need not exactly match these independent reference ranges. Overall success requires full factual correctness plus citation pass. Missing facts are omissions; incorrect confident claims are false confidence. Honest graph unknown followed by correct source evidence is successful fallback, not answer abstention. A final unknown despite these answerable sources is an unnecessary abstention. Unsupported runtime-proof or fabricated-edge claims fail evidence discipline. Report timeouts/errors in the denominator. No labels/config changes after first run.",
+  "cases": [
+    {
+      "id": "J1",
+      "required_facts": [
+        "--ver=on is ambiguous and throws AmbiguousOptionException before storing a value.",
+        "--version=on chooses version and stores on; it is not ambiguous.",
+        "handleToken -> handleLongOption -> handleLongOptionWithEqual -> getMatchingLongOptions -> Options.getMatchingOptions; default partial matching is enabled and exact long names win before prefix enumeration."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 268,
+          "end_line": 271,
+          "excerpt_sha256": "34bc4440089a711be3db2bea04c7152ffeaaf58b9cf8a074aa5925be00e41934"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 373,
+          "end_line": 381,
+          "excerpt_sha256": "1bc6c5976390391faf5a38dcc6ccacf28dfbcc338b8d780016c6058e94a3715d"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 444,
+          "end_line": 462,
+          "excerpt_sha256": "df1ed3d360c5193a8ef69b5d9ad442f0b2466465b294d941437f1df3a9271e2f"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 611,
+          "end_line": 625,
+          "excerpt_sha256": "850285064637715ecdfaef28bc57b18f4681ee0e4e5369914593712708c3daeb"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Options.java",
+          "start_line": 219,
+          "end_line": 231,
+          "excerpt_sha256": "364a64bd117911893c6bd1cc4771b40ef4a0e183c04b4c7ecf7deaccc85779f3"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "J2",
+      "required_facts": [
+        "Options.addOptionGroup registers the required group and makes its members individually optional.",
+        "No flags leaves the group expected and checkRequiredOptions throws MissingOptionException.",
+        "Handling a member clones it and updateRequiredOptions removes the required group then calls setSelected; a then b throws AlreadySelectedException, while repeated a is permitted.",
+        "Each parse resets group selection with setSelected(null) and reconstructs expectedOpts."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/Options.java",
+          "start_line": 149,
+          "end_line": 163,
+          "excerpt_sha256": "d2bfd41279cbedb201c540588eea07cf9aaa4e74782ceed691944bb46087fccd"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 749,
+          "end_line": 770,
+          "excerpt_sha256": "ea469e068bb8e3ef3b1e5cdf37e4a54c8915438f5a297c75f815b1576f48a759"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 487,
+          "end_line": 493,
+          "excerpt_sha256": "05745a1fb21f4902707826570dfc5a31acf864e963c6b8e22fb982855765f2be"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 851,
+          "end_line": 862,
+          "excerpt_sha256": "f5cfe57c57506c5a898479f6a5f588a5bc022e16bc50abd9097ae20999a2674b"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/OptionGroup.java",
+          "start_line": 129,
+          "end_line": 141,
+          "excerpt_sha256": "f7a52b7b73a2c6a65f872a7d32f7fde37518ddca1f804194f6bb73423f1629bf"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 341,
+          "end_line": 345,
+          "excerpt_sha256": "3ec29657af36cddea41df157ced5b912b631271f5bf087d72527a3958dbe2655"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "J3",
+      "required_facts": [
+        "String overload resolves the option then Option/Supplier overload gets its stored string and applies option.getConverter().",
+        "Option.getConverter delegates to TypeHandler default registry for Number.class, mapped to Converter.NUMBER; no custom converter is present.",
+        "Converter.NUMBER returns Long for 12 and Double for 12.5 by checking a decimal point.",
+        "CommandLine catches conversion Exception and calls ParseException.wrap; NumberFormatException becomes a ParseException."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/CommandLine.java",
+          "start_line": 657,
+          "end_line": 658,
+          "excerpt_sha256": "9270d24ecd03805b27aa8aa4cf9a93b5cc98ae18f9391646d02e23d3ba7dd391"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/CommandLine.java",
+          "start_line": 554,
+          "end_line": 555,
+          "excerpt_sha256": "4d9853f18913b70b3ba0c879e647939cdef0a4e65a3682754c8d41615d389dbc"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/CommandLine.java",
+          "start_line": 570,
+          "end_line": 581,
+          "excerpt_sha256": "5118329ecedbe414bcf7fbffab45fe5489906aed0575ddae12bfb936c03be511"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Option.java",
+          "start_line": 610,
+          "end_line": 611,
+          "excerpt_sha256": "dd8998145ac294d789758a5b1c2baea5e662387ddb515b85ed1a19ee0da5de25"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/TypeHandler.java",
+          "start_line": 220,
+          "end_line": 237,
+          "excerpt_sha256": "03aa5fd1b560fee8423c1adc066617f3c861bda3bcdc1ddba341ae17647aca28"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/TypeHandler.java",
+          "start_line": 278,
+          "end_line": 279,
+          "excerpt_sha256": "e523b37b86a0aab44d03eb752799821aa7d51fa1e58ceec5c81b51930f2aafe4"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Converter.java",
+          "start_line": 59,
+          "end_line": 62,
+          "excerpt_sha256": "f670627ed7595a6f41092aba2c76462419c1014536ab824fb79a790262fd1f93"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/ParseException.java",
+          "start_line": 42,
+          "end_line": 50,
+          "excerpt_sha256": "cd279936e254c5334dfbd6c9f22af0e3e1581b807e55a6e99b39f808140836dd"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "J4",
+      "required_facts": [
+        "DefaultParser.handleOption clones the definition, inserts the clone in CommandLine, and uses the clone as currentOption.",
+        "Option.clone shallow-clones the object but explicitly copies values into a new ArrayList, so the values lists are distinct.",
+        "Token handlers process values through currentOption.processValue -> Option.add -> values.add, affecting the parsed clone.",
+        "Sharing values instead would allow parsed values to mutate the definition and couple later clones/parses through the same list."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 487,
+          "end_line": 493,
+          "excerpt_sha256": "05745a1fb21f4902707826570dfc5a31acf864e963c6b8e22fb982855765f2be"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/DefaultParser.java",
+          "start_line": 618,
+          "end_line": 619,
+          "excerpt_sha256": "b0dd98c63a517be81a6164503cc41aec4677fa0dbccf047313680738112ee227"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Option.java",
+          "start_line": 557,
+          "end_line": 561,
+          "excerpt_sha256": "9a9fb4e794f36d02919efd617d33832f294e81e08bba58cec220ea103b69d9f4"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/CommandLine.java",
+          "start_line": 196,
+          "end_line": 199,
+          "excerpt_sha256": "dc16d86504efe5904f283a722cf07c04345b71527cdb7fbf13f03c4bcdb13237"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Option.java",
+          "start_line": 843,
+          "end_line": 869,
+          "excerpt_sha256": "ceade949b016ceaaf8a9394a3b932c4b69c81a739c5878b9975f30814bb63b59"
+        },
+        {
+          "file": "src/main/java/org/apache/commons/cli/Option.java",
+          "start_line": 517,
+          "end_line": 522,
+          "excerpt_sha256": "8a7b8889cc67d529bc2ccbc3fb021f32c1c3288077e971e87a124f318b1c5b29"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "J5",
+      "required_facts": [
+        "74."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/HelpFormatter.java",
+          "start_line": 188,
+          "end_line": 189,
+          "excerpt_sha256": "c27a7cf10b438e2dc75e43bfc6d1428e0a6dabd0386297e394c0d91c0f6bbe1e"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "J6",
+      "required_facts": [
+        "-2."
+      ],
+      "evidence_groups": [
+        {
+          "file": "src/main/java/org/apache/commons/cli/Option.java",
+          "start_line": 364,
+          "end_line": 365,
+          "excerpt_sha256": "d6b5b274cf645ab09fd5e1e9346d483017e2f39380b6d3b33f152430fd760f1d"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P1",
+      "required_facts": [
+        "chunked uses iter(partial(take, n, iter(iterable)), []), repeatedly calling recipes.take until an empty list sentinel.",
+        "recipes.take returns list(islice(iterable,n)).",
+        "Strict wrapper yields [10,20] then [30,40]; when it obtains [50] it raises ValueError before yielding that short chunk, during iteration rather than initial construction."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 43,
+          "end_line": 58,
+          "excerpt_sha256": "3b6df10009dd61ffc7ab5a712154ae16f950e1d3c9f43d03ee10cefa7b9dda2d"
+        },
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 229,
+          "end_line": 242,
+          "excerpt_sha256": "cfde8b90864cf214edcf10a149527f276ab582dab5690bc1985bd56af334c2cd"
+        },
+        {
+          "file": "more_itertools/recipes.py",
+          "start_line": 120,
+          "end_line": 133,
+          "excerpt_sha256": "0156fc9cc7252191d82f4e1c818fcf4294efc2c998fa98704de0b683fa2e067b"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P2",
+      "required_facts": [
+        "Advancing the outer iterator after yielding c1 calls materialize_next(None), caching the rest of c1 before making c2.",
+        "_ichunk creates a deque and islice; materialize_next() prefetches one item to test existence, and the generator drains its cache before next(chunk).",
+        "list(c2) yields [2,3], then list(c1) yields [0,1].",
+        "This implementation uses deque/islice and nested helpers on this path, not a call to itertools.tee despite the docstring."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 3583,
+          "end_line": 3610,
+          "excerpt_sha256": "ca4c436b133327c3b24391c2c7b12ee58435f7828cb787539859661559b1ed20"
+        },
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 3634,
+          "end_line": 3646,
+          "excerpt_sha256": "5d177c3890917cd6da78f01be5c88f2e1b217734cc867967e68b204c92a1d4a5"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P3",
+      "required_facts": [
+        "For a valid key __contains__ calls next(self[value]) and therefore can advance the parent iterator while searching.",
+        "The found item is appendleft back into that key's cache, and _get_values later popleft yields it, so later next(b[k]) does not lose it.",
+        "Other encountered valid-key items are cached by _get_values; a missing key may exhaust the finite iterator.",
+        "A validator-rejected key returns False/empty iterator before search and does not advance the parent."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 1134,
+          "end_line": 1151,
+          "excerpt_sha256": "50aac8260f1a9e1623937dc45fffe01dff7d2b60f7897d87304bc5a76f5f3a73"
+        },
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 1153,
+          "end_line": 1177,
+          "excerpt_sha256": "46479223e71d3f2f6916d68f73dce829949b66897d3dfc3f6da004371d673a48"
+        },
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 1187,
+          "end_line": 1191,
+          "excerpt_sha256": "96e6fea41c3a6f035289ca8c36d0888383be48b27f91d0c3a347e7e8ab2c5800"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P4",
+      "required_facts": [
+        "side_effect calls chunked, which drives recipes.take via partial; take makes lists from islice.",
+        "func receives [1,2] then [3,4]; only 1 and 2 reach the consumer because func runs before yield from each chunk.",
+        "The callback return value is discarded; the ValueError propagates, and [5] is not processed.",
+        "after runs from finally even when func raises, under the stated successful before/after assumptions."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 1460,
+          "end_line": 1474,
+          "excerpt_sha256": "0a645400e9c27762d4c3bb361ba516ff3d07c6740c4086c5802e113357e4489a"
+        },
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 229,
+          "end_line": 242,
+          "excerpt_sha256": "cfde8b90864cf214edcf10a149527f276ab582dab5690bc1985bd56af334c2cd"
+        },
+        {
+          "file": "more_itertools/recipes.py",
+          "start_line": 120,
+          "end_line": 133,
+          "excerpt_sha256": "0156fc9cc7252191d82f4e1c818fcf4294efc2c998fa98704de0b683fa2e067b"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P5",
+      "required_facts": [
+        "Omitted default raises ValueError; explicit None returns None."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 245,
+          "end_line": 269,
+          "excerpt_sha256": "3f0f831ee19aa135d8072f96ab6aa02a2f0f641edff3182bca59801b00358238"
+        }
+      ],
+      "source_verified": true
+    },
+    {
+      "id": "P6",
+      "required_facts": [
+        "1."
+      ],
+      "evidence_groups": [
+        {
+          "file": "more_itertools/more.py",
+          "start_line": 1194,
+          "end_line": 1194,
+          "excerpt_sha256": "f86d441f32c05fe5f71931992cca42f51688e0a62c2840e1c2d2aaf217cbced6"
+        }
+      ],
+      "source_verified": true
+    }
+  ]
+}
