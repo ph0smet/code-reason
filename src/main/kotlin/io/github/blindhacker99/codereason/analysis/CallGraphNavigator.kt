@@ -23,6 +23,7 @@ data class CallGraphEdge(
     val callSiteLine: Int?,
     val targetInferred: Boolean,
     val callSiteFound: Boolean,
+    val resolution: String? = null,
 )
 
 @Serializable
@@ -71,6 +72,8 @@ data class CallPaths(
 
 /** Bounded, source-located traversal of CPG call edges. No data-flow claim is implied. */
 class CallGraphNavigator(private val result: TranslationResult) {
+    private val invocations = NavigationInvocations(result)
+
     fun slice(root: Function, direction: String, maxDepth: Int, maxFunctions: Int, target: Function? = null): CallGraphSlice {
         require(direction == "forward" || direction == "backward") { "direction must be forward or backward" }
         require(maxDepth in 0..30) { "maxDepth must be between 0 and 30" }
@@ -106,7 +109,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
             val witness = if (it in seen) generateSequence(it) { f ->
                 seen[f]?.via?.callerId?.let(byId::get)
             }.toList().asReversed() else emptyList()
-            assessment("cpg_call_graph", listOf(root), it, witness,
+            assessment(pathAnswer.graph, listOf(root), it, witness,
                 pathAnswer.relevantGaps, pathAnswer.incidentalGaps,
                 pathAnswer.budgets + QueryBudget("slice_functions_or_depth", maxFunctions, seen.size, truncated))
         }
@@ -203,7 +206,9 @@ class CallGraphNavigator(private val result: TranslationResult) {
         val witness = found.firstOrNull()?.functions?.mapNotNull { f ->
             result.functions.firstOrNull { it.id.toString() == f.nodeId }
         }.orEmpty()
-        val answer = assessment("cpg_call_graph", uniqueSources, target, witness, relevant, incidental, budgets)
+        val graph = if (found.any { path -> path.edges.any { it.resolution != null } })
+            "cpg_call_graph_with_derived_navigation" else "cpg_call_graph"
+        val answer = assessment(graph, uniqueSources, target, witness, relevant, incidental, budgets)
         val status = when (answer.outcome) {
             "witnessed_path" -> "found"
             "unknown" -> "incomplete"
@@ -213,12 +218,12 @@ class CallGraphNavigator(private val result: TranslationResult) {
     }
 
     private fun neighbors(function: Function, direction: String): List<Function> =
-        (if (direction == "forward") function.invokedFunctions else result.invocationCallersOf(function))
+        (if (direction == "forward") invocations.callees(function) else invocations.callers(function))
             .distinct()
             .sortedWith(functionOrder)
 
     private fun edge(caller: Function, callee: Function): CallGraphEdge {
-        val callSite = caller.ownedCalls.firstOrNull { call -> call.invokes.any { it == callee } }
+        val callSite = caller.ownedCalls.firstOrNull { call -> invocations.targets(call).any { it == callee } }
         return CallGraphEdge(
             callerId = caller.id.toString(),
             calleeId = callee.id.toString(),
@@ -227,11 +232,13 @@ class CallGraphNavigator(private val result: TranslationResult) {
             callSiteLine = callSite?.location?.region?.startLine,
             targetInferred = callee.isInferred,
             callSiteFound = callSite != null,
+            resolution = callSite?.let(invocations::resolution),
         )
     }
 
     private fun unresolved(owner: Function): List<UnresolvedCall> = owner.ownedCalls.mapNotNull { call ->
         val reason = when {
+            invocations.resolution(call) != null -> return@mapNotNull null
             hasDynamicOrCallbackBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
             call.invokes.isEmpty() -> "NO_TARGET"
             call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"

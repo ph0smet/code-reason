@@ -1,0 +1,1942 @@
+{
+  "cpg": "11.0.6",
+  "tests": {
+    "tests": 81,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pins": [
+    {
+      "name": "gson",
+      "repo": "google/gson",
+      "commit": "3ff35d6269894901ab8006258395aafc4b9765cd",
+      "archive_sha256": "3800cbef8127512c7ac627473b779f8b38e4dcf43e9112ee9a33b94fe623d067"
+    },
+    {
+      "name": "click",
+      "repo": "pallets/click",
+      "commit": "1d038f270701498433cb432f54db89f95f07a845",
+      "archive_sha256": "abc21393a5561fd107e8f1aa4d191cfb36b7d091e3e407f65d2576ad2b167334"
+    }
+  ],
+  "checks": [
+    {
+      "check": "phase2-final-smoke",
+      "calls": [
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 411.38,
+            "requestBytes": 250,
+            "responseBytes": 6792,
+            "contentBytes": 6300
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 3,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 1,
+            "sourceSelection": {
+              "requestedPath": "fixtures/agent-navigation",
+              "selectedRoots": [
+                "fixtures/agent-navigation"
+              ],
+              "filesSelected": 3,
+              "sampleFiles": [
+                "fixtures/agent-navigation/demo/Entry.java",
+                "fixtures/agent-navigation/demo/Formatter.java",
+                "fixtures/agent-navigation/demo/Sink.java"
+              ],
+              "sampleTruncated": false,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [
+                "fixtures/agent-navigation"
+              ],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            }
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 10.99,
+            "requestBytes": 185,
+            "responseBytes": 4115,
+            "contentBytes": 3777
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 8,
+                "used": 2,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "demo.Entry.render",
+                  "file": "fixtures/agent-navigation/demo/Entry.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Formatter.format",
+                  "file": "fixtures/agent-navigation/demo/Formatter.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Sink.finish",
+                  "file": "fixtures/agent-navigation/demo/Sink.java",
+                  "line": 3
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "Formatter.format(value)",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Entry.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                },
+                {
+                  "callSiteCode": "Sink.finish(value.trim())",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Formatter.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 3.092,
+            "requestBytes": 188,
+            "responseBytes": 2565,
+            "contentBytes": 2323
+          },
+          "summary": {
+            "status": "not_found"
+          },
+          "assessment": {
+            "outcome": "no_path_in_analyzed_graph",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 8,
+                "used": 2,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 0,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": []
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 3.419,
+            "requestBytes": 184,
+            "responseBytes": 1892,
+            "contentBytes": 1694
+          },
+          "summary": {
+            "status": "not_found"
+          },
+          "assessment": {
+            "outcome": "no_path_in_analyzed_graph",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 8,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": []
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 3.738,
+            "requestBytes": 198,
+            "responseBytes": 2534,
+            "contentBytes": 2292
+          },
+          "summary": {
+            "status": "incomplete"
+          },
+          "assessment": {
+            "outcome": "unknown",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 1,
+                "used": 1,
+                "exhausted": true
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": []
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 10357.679,
+            "requestBytes": 252,
+            "responseBytes": 9798,
+            "contentBytes": 9260
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 86,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 1774,
+            "sourceSelection": {
+              "requestedPath": "gson/gson/src/main/java",
+              "selectedRoots": [
+                "gson/gson/src/main/java"
+              ],
+              "filesSelected": 86,
+              "sampleFiles": [
+                "gson/gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+                "gson/gson/src/main/java/com/google/gson/FieldAttributes.java",
+                "gson/gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+                "gson/gson/src/main/java/com/google/gson/FieldNamingStrategy.java",
+                "gson/gson/src/main/java/com/google/gson/FormattingStyle.java",
+                "gson/gson/src/main/java/com/google/gson/Gson.java",
+                "gson/gson/src/main/java/com/google/gson/GsonBuilder.java",
+                "gson/gson/src/main/java/com/google/gson/InstanceCreator.java",
+                "gson/gson/src/main/java/com/google/gson/JsonArray.java",
+                "gson/gson/src/main/java/com/google/gson/JsonDeserializationContext.java",
+                "gson/gson/src/main/java/com/google/gson/JsonDeserializer.java",
+                "gson/gson/src/main/java/com/google/gson/JsonElement.java",
+                "gson/gson/src/main/java/com/google/gson/JsonIOException.java",
+                "gson/gson/src/main/java/com/google/gson/JsonNull.java",
+                "gson/gson/src/main/java/com/google/gson/JsonObject.java",
+                "gson/gson/src/main/java/com/google/gson/JsonParseException.java",
+                "gson/gson/src/main/java/com/google/gson/JsonParser.java",
+                "gson/gson/src/main/java/com/google/gson/JsonPrimitive.java",
+                "gson/gson/src/main/java/com/google/gson/JsonSerializationContext.java",
+                "gson/gson/src/main/java/com/google/gson/JsonSerializer.java"
+              ],
+              "sampleTruncated": true,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [
+                "gson/gson/src/main/java"
+              ],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            },
+            "unresolvedCalls": 88
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 447.855,
+            "requestBytes": 279,
+            "responseBytes": 54244,
+            "contentBytes": 50922
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph_with_derived_navigation",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 5,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 192,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, entry.getValue());",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 225,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "Streams.write(keys.get(i), out);",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 246,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "keys.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 246,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, values.get(i));",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 247,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "values.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 247,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "keys.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 254,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, values.get(i));",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 256,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "values.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 256,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(openBracket);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 449,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattingStyle.getNewline());",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 780,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattingStyle.getIndent());",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 782,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write('\\\"');",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 745,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(value, last, i - last);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 764,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(replacement);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 766,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(value, last, length - last);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 770,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write('\\\"');",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 772,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattedComma);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 793,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(closeBracket);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 468,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(\"null\");",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 677,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            }
+          ],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "com.google.gson.internal.bind.MapTypeAdapterFactory.Adapter.write",
+                  "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+                  "line": 214
+                },
+                {
+                  "name": "com.google.gson.TypeAdapter.toJsonTree",
+                  "file": "gson/gson/src/main/java/com/google/gson/TypeAdapter.java",
+                  "line": 178
+                },
+                {
+                  "name": "com.google.gson.internal.bind.JsonTreeWriter.get",
+                  "file": "gson/gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+                  "line": 69
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "keyTypeAdapter.toJsonTree(entry.getKey())",
+                  "callSiteFile": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+                  "callSiteLine": 236,
+                  "targetInferred": false,
+                  "callSiteFound": true,
+                  "resolution": "java_generic_final_method"
+                },
+                {
+                  "callSiteCode": "jsonWriter.get()",
+                  "callSiteFile": "gson/gson/src/main/java/com/google/gson/TypeAdapter.java",
+                  "callSiteLine": 182,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 4388.205,
+            "requestBytes": 247,
+            "responseBytes": 8547,
+            "contentBytes": 8020
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 17,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 933,
+            "sourceSelection": {
+              "requestedPath": "click/src/click",
+              "selectedRoots": [
+                "click/src/click"
+              ],
+              "filesSelected": 17,
+              "sampleFiles": [
+                "click/src/click/__init__.py",
+                "click/src/click/_compat.py",
+                "click/src/click/_termui_impl.py",
+                "click/src/click/_textwrap.py",
+                "click/src/click/_utils.py",
+                "click/src/click/_winconsole.py",
+                "click/src/click/core.py",
+                "click/src/click/decorators.py",
+                "click/src/click/exceptions.py",
+                "click/src/click/formatting.py",
+                "click/src/click/globals.py",
+                "click/src/click/parser.py",
+                "click/src/click/shell_completion.py",
+                "click/src/click/termui.py",
+                "click/src/click/testing.py",
+                "click/src/click/types.py",
+                "click/src/click/utils.py"
+              ],
+              "sampleTruncated": false,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            },
+            "unresolvedCalls": 500
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 227.521,
+            "requestBytes": 201,
+            "responseBytes": 38218,
+            "contentBytes": 35605
+          },
+          "summary": {
+            "status": "incomplete"
+          },
+          "assessment": {
+            "outcome": "unknown",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 4,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 46,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1851,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1870,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1873,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1882,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1904,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "ctx.invoke(self._result_callback, value, **ctx.params)",
+              "file": "click/src/click/core.py",
+              "line": 1842,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "callback(*args, **kwargs)",
+              "file": "click/src/click/core.py",
+              "line": 824,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            }
+          ],
+          "paths": []
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 194.612,
+            "requestBytes": 201,
+            "responseBytes": 29114,
+            "contentBytes": 27135
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 4,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 28,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 1,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1851,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1870,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1873,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1882,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1904,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "ctx.invoke(self._result_callback, value, **ctx.params)",
+              "file": "click/src/click/core.py",
+              "line": 1842,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "callback(*args, **kwargs)",
+              "file": "click/src/click/core.py",
+              "line": 824,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            }
+          ],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "core.Group.invoke",
+                  "file": "click/src/click/core.py",
+                  "line": 1839
+                },
+                {
+                  "name": "core.Group.resolve_command",
+                  "file": "click/src/click/core.py",
+                  "line": 1907
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "self.resolve_command(ctx, args)",
+                  "callSiteFile": "click/src/click/core.py",
+                  "callSiteLine": 1867,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 234.27,
+            "requestBytes": 202,
+            "responseBytes": 3277,
+            "contentBytes": 2974
+          },
+          "summary": {
+            "status": "not_found"
+          },
+          "assessment": {
+            "outcome": "no_path_in_analyzed_graph",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": []
+        }
+      ]
+    },
+    {
+      "check": "phase2-final-selection",
+      "calls": [
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 412.005,
+            "requestBytes": 250,
+            "responseBytes": 6792,
+            "contentBytes": 6300
+          },
+          "arguments": {
+            "path": "fixtures/agent-navigation",
+            "languages": [
+              "java"
+            ]
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 3,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 1,
+            "sourceSelection": {
+              "requestedPath": "fixtures/agent-navigation",
+              "selectedRoots": [
+                "fixtures/agent-navigation"
+              ],
+              "filesSelected": 3,
+              "sampleFiles": [
+                "fixtures/agent-navigation/demo/Entry.java",
+                "fixtures/agent-navigation/demo/Formatter.java",
+                "fixtures/agent-navigation/demo/Sink.java"
+              ],
+              "sampleTruncated": false,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [
+                "fixtures/agent-navigation"
+              ],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            }
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 11.345,
+            "requestBytes": 185,
+            "responseBytes": 4115,
+            "contentBytes": 3777
+          },
+          "arguments": {
+            "sourceFunctionName": "demo.Entry.render",
+            "targetFunctionName": "demo.Sink.finish"
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 8,
+                "used": 2,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "demo.Entry.render",
+                  "file": "fixtures/agent-navigation/demo/Entry.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Formatter.format",
+                  "file": "fixtures/agent-navigation/demo/Formatter.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Sink.finish",
+                  "file": "fixtures/agent-navigation/demo/Sink.java",
+                  "line": 3
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "Formatter.format(value)",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Entry.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                },
+                {
+                  "callSiteCode": "Sink.finish(value.trim())",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Formatter.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 3.632,
+            "requestBytes": 255,
+            "responseBytes": 1548,
+            "contentBytes": 1412
+          },
+          "arguments": {
+            "path": "fixtures/agent-navigation/demo",
+            "preflightOnly": true
+          },
+          "summary": {
+            "filesSelected": 3,
+            "sampleFiles": [
+              "fixtures/agent-navigation/demo/Entry.java",
+              "fixtures/agent-navigation/demo/Formatter.java",
+              "fixtures/agent-navigation/demo/Sink.java"
+            ],
+            "javaPackageRoots": [
+              "fixtures/agent-navigation"
+            ],
+            "notes": [
+              "JAVA_ROOT_TOO_DEEP: select the parent source root containing the package directories; suggested roots: fixtures/agent-navigation",
+              "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+            ],
+            "selectedRoots": [
+              "fixtures/agent-navigation/demo"
+            ]
+          }
+        },
+        {
+          "tool": "reason_analyze_project",
+          "error": "reason_analyze_project returned an error: [{'text': 'Error: JAVA_ROOT_TOO_DEEP: select the parent source root containing the package directories; suggested roots: fixtures/agent-navigation', 'type': 'text'}]",
+          "arguments": {
+            "path": "fixtures/agent-navigation/demo"
+          },
+          "summary": {}
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 6.191,
+            "requestBytes": 185,
+            "responseBytes": 4115,
+            "contentBytes": 3777
+          },
+          "arguments": {
+            "sourceFunctionName": "demo.Entry.render",
+            "targetFunctionName": "demo.Sink.finish"
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 8,
+                "used": 2,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "demo.Entry.render",
+                  "file": "fixtures/agent-navigation/demo/Entry.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Formatter.format",
+                  "file": "fixtures/agent-navigation/demo/Formatter.java",
+                  "line": 3
+                },
+                {
+                  "name": "demo.Sink.finish",
+                  "file": "fixtures/agent-navigation/demo/Sink.java",
+                  "line": 3
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "Formatter.format(value)",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Entry.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                },
+                {
+                  "callSiteCode": "Sink.finish(value.trim())",
+                  "callSiteFile": "fixtures/agent-navigation/demo/Formatter.java",
+                  "callSiteLine": 3,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 363.559,
+            "requestBytes": 254,
+            "responseBytes": 4958,
+            "contentBytes": 4778
+          },
+          "arguments": {
+            "path": "gson",
+            "languages": [
+              "java"
+            ],
+            "preflightOnly": true
+          },
+          "summary": {
+            "filesSelected": 102,
+            "sampleFiles": [
+              "gson/extras/src/main/java/com/google/gson/interceptors/Intercept.java",
+              "gson/extras/src/main/java/com/google/gson/interceptors/InterceptorFactory.java",
+              "gson/extras/src/main/java/com/google/gson/interceptors/JsonPostDeserializer.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/PostConstructAdapterFactory.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/RuntimeTypeAdapterFactory.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java",
+              "gson/gson/src/main/java-templates/com/google/gson/internal/GsonBuildConfig.java",
+              "gson/gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+              "gson/gson/src/main/java/com/google/gson/FieldAttributes.java",
+              "gson/gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+              "gson/gson/src/main/java/com/google/gson/FieldNamingStrategy.java",
+              "gson/gson/src/main/java/com/google/gson/FormattingStyle.java",
+              "gson/gson/src/main/java/com/google/gson/Gson.java",
+              "gson/gson/src/main/java/com/google/gson/GsonBuilder.java",
+              "gson/gson/src/main/java/com/google/gson/InstanceCreator.java",
+              "gson/gson/src/main/java/com/google/gson/JsonArray.java",
+              "gson/gson/src/main/java/com/google/gson/JsonDeserializationContext.java",
+              "gson/gson/src/main/java/com/google/gson/JsonDeserializer.java",
+              "gson/gson/src/main/java/com/google/gson/JsonElement.java",
+              "gson/gson/src/main/java/com/google/gson/JsonIOException.java"
+            ],
+            "javaPackageRoots": [
+              "gson/extras/src/main/java",
+              "gson/gson/src/main/java",
+              "gson/gson/src/main/java-templates",
+              "gson/metrics/src/main/java",
+              "gson/proto/src/main/java",
+              "gson/test-jpms/src/main/java"
+            ],
+            "notes": [
+              "MULTIPLE_JAVA_ROOTS: prefer one production module per analysis, or explicitly select related roots with dependencyContext.javaSourceRoots.",
+              "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+            ],
+            "selectedRoots": [
+              "gson"
+            ]
+          }
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 619.405,
+            "requestBytes": 282,
+            "responseBytes": 5902,
+            "contentBytes": 5722
+          },
+          "arguments": {
+            "path": "gson",
+            "languages": [
+              "java"
+            ],
+            "includeNonProduction": true,
+            "preflightOnly": true
+          },
+          "summary": {
+            "filesSelected": 262,
+            "sampleFiles": [
+              "gson/extras/src/main/java/com/google/gson/extras/examples/rawcollections/RawCollectionsExample.java",
+              "gson/extras/src/main/java/com/google/gson/interceptors/Intercept.java",
+              "gson/extras/src/main/java/com/google/gson/interceptors/InterceptorFactory.java",
+              "gson/extras/src/main/java/com/google/gson/interceptors/JsonPostDeserializer.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/PostConstructAdapterFactory.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/RuntimeTypeAdapterFactory.java",
+              "gson/extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java",
+              "gson/extras/src/test/java/com/google/gson/interceptors/InterceptorTest.java",
+              "gson/extras/src/test/java/com/google/gson/typeadapters/PostConstructAdapterFactoryTest.java",
+              "gson/extras/src/test/java/com/google/gson/typeadapters/RuntimeTypeAdapterFactoryTest.java",
+              "gson/extras/src/test/java/com/google/gson/typeadapters/UtcDateTypeAdapterTest.java",
+              "gson/gson/src/main/java-templates/com/google/gson/internal/GsonBuildConfig.java",
+              "gson/gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+              "gson/gson/src/main/java/com/google/gson/FieldAttributes.java",
+              "gson/gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+              "gson/gson/src/main/java/com/google/gson/FieldNamingStrategy.java",
+              "gson/gson/src/main/java/com/google/gson/FormattingStyle.java",
+              "gson/gson/src/main/java/com/google/gson/Gson.java",
+              "gson/gson/src/main/java/com/google/gson/GsonBuilder.java",
+              "gson/gson/src/main/java/com/google/gson/InstanceCreator.java"
+            ],
+            "javaPackageRoots": [
+              "gson/extras/src/main/java",
+              "gson/extras/src/test/java",
+              "gson/gson/src/main/java",
+              "gson/gson/src/main/java-templates",
+              "gson/gson/src/test/java",
+              "gson/metrics/src/main/java",
+              "gson/proto/src/main/java",
+              "gson/proto/src/test/java",
+              "gson/test-graal-native-image/src/test/java",
+              "gson/test-jpms/src/main/java",
+              "gson/test-jpms/src/test/java",
+              "gson/test-shrinker/src/main/java",
+              "gson/test-shrinker/src/test/java"
+            ],
+            "notes": [
+              "MULTIPLE_JAVA_ROOTS: prefer one production module per analysis, or explicitly select related roots with dependencyContext.javaSourceRoots.",
+              "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+            ],
+            "selectedRoots": [
+              "gson"
+            ]
+          }
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 10266.804,
+            "requestBytes": 271,
+            "responseBytes": 9780,
+            "contentBytes": 9241
+          },
+          "arguments": {
+            "path": "gson",
+            "sourceRoots": [
+              "gson/src/main/java"
+            ],
+            "languages": [
+              "java"
+            ]
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 86,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 1774,
+            "sourceSelection": {
+              "requestedPath": "gson",
+              "selectedRoots": [
+                "gson/gson/src/main/java"
+              ],
+              "filesSelected": 86,
+              "sampleFiles": [
+                "gson/gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+                "gson/gson/src/main/java/com/google/gson/FieldAttributes.java",
+                "gson/gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+                "gson/gson/src/main/java/com/google/gson/FieldNamingStrategy.java",
+                "gson/gson/src/main/java/com/google/gson/FormattingStyle.java",
+                "gson/gson/src/main/java/com/google/gson/Gson.java",
+                "gson/gson/src/main/java/com/google/gson/GsonBuilder.java",
+                "gson/gson/src/main/java/com/google/gson/InstanceCreator.java",
+                "gson/gson/src/main/java/com/google/gson/JsonArray.java",
+                "gson/gson/src/main/java/com/google/gson/JsonDeserializationContext.java",
+                "gson/gson/src/main/java/com/google/gson/JsonDeserializer.java",
+                "gson/gson/src/main/java/com/google/gson/JsonElement.java",
+                "gson/gson/src/main/java/com/google/gson/JsonIOException.java",
+                "gson/gson/src/main/java/com/google/gson/JsonNull.java",
+                "gson/gson/src/main/java/com/google/gson/JsonObject.java",
+                "gson/gson/src/main/java/com/google/gson/JsonParseException.java",
+                "gson/gson/src/main/java/com/google/gson/JsonParser.java",
+                "gson/gson/src/main/java/com/google/gson/JsonPrimitive.java",
+                "gson/gson/src/main/java/com/google/gson/JsonSerializationContext.java",
+                "gson/gson/src/main/java/com/google/gson/JsonSerializer.java"
+              ],
+              "sampleTruncated": true,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [
+                "gson/gson/src/main/java"
+              ],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            },
+            "unresolvedCalls": 88
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 447.213,
+            "requestBytes": 280,
+            "responseBytes": 54245,
+            "contentBytes": 50922
+          },
+          "arguments": {
+            "sourceFunctionName": "com.google.gson.internal.bind.MapTypeAdapterFactory.Adapter.write",
+            "targetFunctionName": "com.google.gson.internal.bind.JsonTreeWriter.get",
+            "maxDepth": 12
+          },
+          "summary": {
+            "status": "found"
+          },
+          "assessment": {
+            "outcome": "witnessed_path",
+            "graph": "cpg_call_graph_with_derived_navigation",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 5,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 192,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 1,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, entry.getValue());",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 225,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "Streams.write(keys.get(i), out);",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 246,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "keys.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 246,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, values.get(i));",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 247,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "values.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 247,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "keys.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 254,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "valueTypeAdapter.write(out, values.get(i));",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 256,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "values.get(i)",
+              "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+              "line": 256,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(openBracket);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 449,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattingStyle.getNewline());",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 780,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattingStyle.getIndent());",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 782,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write('\\\"');",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 745,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(value, last, i - last);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 764,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(replacement);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 766,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(value, last, length - last);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 770,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write('\\\"');",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 772,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(formattedComma);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 793,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(closeBracket);",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 468,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            },
+            {
+              "reason": "INFERRED_TARGET_ONLY",
+              "code": "out.write(\"null\");",
+              "file": "gson/gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+              "line": 677,
+              "relevance": "CANDIDATE_ON_TARGET_CALL_CONE"
+            }
+          ],
+          "paths": [
+            {
+              "functions": [
+                {
+                  "name": "com.google.gson.internal.bind.MapTypeAdapterFactory.Adapter.write",
+                  "file": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+                  "line": 214
+                },
+                {
+                  "name": "com.google.gson.TypeAdapter.toJsonTree",
+                  "file": "gson/gson/src/main/java/com/google/gson/TypeAdapter.java",
+                  "line": 178
+                },
+                {
+                  "name": "com.google.gson.internal.bind.JsonTreeWriter.get",
+                  "file": "gson/gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+                  "line": 69
+                }
+              ],
+              "edges": [
+                {
+                  "callSiteCode": "keyTypeAdapter.toJsonTree(entry.getKey())",
+                  "callSiteFile": "gson/gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+                  "callSiteLine": 236,
+                  "targetInferred": false,
+                  "callSiteFound": true,
+                  "resolution": "java_generic_final_method"
+                },
+                {
+                  "callSiteCode": "jsonWriter.get()",
+                  "callSiteFile": "gson/gson/src/main/java/com/google/gson/TypeAdapter.java",
+                  "callSiteLine": 182,
+                  "targetInferred": false,
+                  "callSiteFound": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 4078.093,
+            "requestBytes": 241,
+            "responseBytes": 8529,
+            "contentBytes": 8002
+          },
+          "arguments": {
+            "path": "click/src",
+            "languages": [
+              "python"
+            ]
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 17,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 936,
+            "sourceSelection": {
+              "requestedPath": "click/src",
+              "selectedRoots": [
+                "click/src"
+              ],
+              "filesSelected": 17,
+              "sampleFiles": [
+                "click/src/click/__init__.py",
+                "click/src/click/_compat.py",
+                "click/src/click/_termui_impl.py",
+                "click/src/click/_textwrap.py",
+                "click/src/click/_utils.py",
+                "click/src/click/_winconsole.py",
+                "click/src/click/core.py",
+                "click/src/click/decorators.py",
+                "click/src/click/exceptions.py",
+                "click/src/click/formatting.py",
+                "click/src/click/globals.py",
+                "click/src/click/parser.py",
+                "click/src/click/shell_completion.py",
+                "click/src/click/termui.py",
+                "click/src/click/testing.py",
+                "click/src/click/types.py",
+                "click/src/click/utils.py"
+              ],
+              "sampleTruncated": false,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            },
+            "unresolvedCalls": 487
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 224.226,
+            "requestBytes": 201,
+            "responseBytes": 38252,
+            "contentBytes": 35639
+          },
+          "arguments": {
+            "sourceFile": "core.py",
+            "sourceLine": 1839,
+            "targetFile": "core.py",
+            "targetLine": 1255,
+            "maxDepth": 12
+          },
+          "summary": {
+            "status": "incomplete"
+          },
+          "assessment": {
+            "outcome": "unknown",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 4,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 47,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 3,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1851,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1870,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1873,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1882,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1904,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "ctx.invoke(self._result_callback, value, **ctx.params)",
+              "file": "click/src/click/core.py",
+              "line": 1842,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "callback(*args, **kwargs)",
+              "file": "click/src/click/core.py",
+              "line": 824,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            }
+          ],
+          "paths": []
+        },
+        {
+          "tool": "reason_analyze_project",
+          "wire": {
+            "wallMs": 1347.748,
+            "requestBytes": 255,
+            "responseBytes": 6533,
+            "contentBytes": 6038
+          },
+          "arguments": {
+            "path": "click/src/click/core.py",
+            "languages": [
+              "python"
+            ]
+          },
+          "summary": {
+            "status": "ok",
+            "filesAnalyzed": 1,
+            "coverageStatus": "partial_graph",
+            "inferredOnlyCalls": 293,
+            "sourceSelection": {
+              "requestedPath": "click/src/click/core.py",
+              "selectedRoots": [
+                "click/src/click/core.py"
+              ],
+              "filesSelected": 1,
+              "sampleFiles": [
+                "click/src/click/core.py"
+              ],
+              "sampleTruncated": false,
+              "excludedDirectoryNames": [
+                ".git",
+                ".gradle",
+                ".venv",
+                "__pycache__",
+                "build",
+                "docs",
+                "example",
+                "examples",
+                "generated",
+                "generated-sources",
+                "node_modules",
+                "target",
+                "test",
+                "tests",
+                "venv"
+              ],
+              "javaPackageRoots": [],
+              "notes": [
+                "Selection does not prove graph coverage or dependency resolution. Index once, then inspect coverage and query gaps."
+              ]
+            },
+            "unresolvedCalls": 158
+          }
+        },
+        {
+          "tool": "reason_find_call_paths",
+          "wire": {
+            "wallMs": 50.709,
+            "requestBytes": 201,
+            "responseBytes": 32852,
+            "contentBytes": 30623
+          },
+          "arguments": {
+            "sourceFile": "core.py",
+            "sourceLine": 1839,
+            "targetFile": "core.py",
+            "targetLine": 1255,
+            "maxDepth": 12
+          },
+          "summary": {
+            "status": "incomplete"
+          },
+          "assessment": {
+            "outcome": "unknown",
+            "graph": "cpg_call_graph",
+            "runtimeReachabilityProven": false,
+            "budgets": [
+              {
+                "name": "call_depth",
+                "limit": 12,
+                "used": 4,
+                "exhausted": false
+              },
+              {
+                "name": "explored_call_edges",
+                "limit": 5000,
+                "used": 37,
+                "exhausted": false
+              },
+              {
+                "name": "returned_paths",
+                "limit": 10,
+                "used": 0,
+                "exhausted": false
+              },
+              {
+                "name": "reverse_call_edges",
+                "limit": 5000,
+                "used": 2,
+                "exhausted": false
+              }
+            ]
+          },
+          "relevant_gaps": [
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1851,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1870,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1873,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "super().invoke(ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1882,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "sub_ctx.command.invoke(sub_ctx)",
+              "file": "click/src/click/core.py",
+              "line": 1904,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "ctx.invoke(self._result_callback, value, **ctx.params)",
+              "file": "click/src/click/core.py",
+              "line": 1842,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            },
+            {
+              "reason": "DYNAMIC_OR_CALLBACK_CALL",
+              "code": "callback(*args, **kwargs)",
+              "file": "click/src/click/core.py",
+              "line": 824,
+              "relevance": "DYNAMIC_TARGET_NOT_BOUNDED"
+            }
+          ],
+          "paths": []
+        },
+        {
+          "tool": "reason_analyze_project",
+          "error": "reason_analyze_project returned an error: [{'text': 'Error: Indexing failed (UnsolvedSymbolException). Run preflightOnly=true, select a production package root (for example module/src/main/java or src/package), exclude tests/examples/generated sources, and supply dependencyContext only for known existing dependencies. No graph from this attempt is available. Cause: Unsolved symbol : TypeAdapter', 'type': 'text'}]",
+          "arguments": {
+            "path": "gson",
+            "languages": [
+              "java"
+            ],
+            "includeNonProduction": true
+          },
+          "summary": {}
+        }
+      ]
+    }
+  ],
+  "cpg_jars_sha256": {
+    "cpg-language-java-11.0.6.jar": "2cfc15c1fc27601cf427eeb6baf282c2468ffa93c1baaf0615cd09a97f09fff5",
+    "cpg-core-11.0.6.jar": "5b48324b45a9638977b6697cc708cae1b54841a004f8713945d019013fb08c1f",
+    "cpg-analysis-11.0.6.jar": "6ac4994da5816420679e2b0dbbe06a0d08656ed1d028d7c54eb4345068574159",
+    "cpg-language-python-11.0.6.jar": "d6cf7e2f95096998d3d407da6c460c828ab5621a2b287819e3652f6443aa2b82",
+    "cpg-concepts-11.0.6.jar": "d5355d66226f1f53d4dababa80b750c32cdf5ba6a27e9780e39414bc7fefc46a"
+  }
+}

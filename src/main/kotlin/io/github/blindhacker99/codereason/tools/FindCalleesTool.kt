@@ -1,7 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
 import io.github.blindhacker99.codereason.analysis.sourcePath
-import io.github.blindhacker99.codereason.analysis.invokedFunctions
+import io.github.blindhacker99.codereason.analysis.NavigationInvocations
 import io.github.blindhacker99.codereason.analysis.ownedCalls
 
 import de.fraunhofer.aisec.cpg.graph.*
@@ -30,6 +30,7 @@ data class CalleeInfo(
     val calleeLine: Int?,
     val callSiteCode: String?,
     val callSiteLine: Int?,
+    val resolution: String? = null,
 )
 
 @Serializable
@@ -63,13 +64,14 @@ fun Server.addFindCalleesTool() {
             )
         }
 
+        val invocations = NavigationInvocations(result)
         val allResults = targetFunctions.map { targetFunc ->
-            val calleeFunctions = targetFunc.invokedFunctions
+            val calleeFunctions = invocations.callees(targetFunc)
 
             // Map each callee to its call site within the target function
             val calleeInfos = calleeFunctions.map { calleeFunc ->
                 val callSite = targetFunc.ownedCalls.find { call ->
-                    call.invokes.any { it == calleeFunc }
+                    invocations.targets(call).any { it == calleeFunc }
                 }
 
                 CalleeInfo(
@@ -78,6 +80,7 @@ fun Server.addFindCalleesTool() {
                     calleeLine = calleeFunc.location?.region?.startLine,
                     callSiteCode = callSite?.code?.take(100),
                     callSiteLine = callSite?.location?.region?.startLine,
+                    resolution = callSite?.let(invocations::resolution),
                 )
             }.sortedBy { it.callSiteLine ?: Int.MAX_VALUE }
 

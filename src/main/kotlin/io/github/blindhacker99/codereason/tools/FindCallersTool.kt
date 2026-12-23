@@ -1,7 +1,7 @@
 package io.github.blindhacker99.codereason.tools
 
 import io.github.blindhacker99.codereason.analysis.sourcePath
-import io.github.blindhacker99.codereason.analysis.invocationCallersOf
+import io.github.blindhacker99.codereason.analysis.NavigationInvocations
 import io.github.blindhacker99.codereason.analysis.ownedCalls
 
 import de.fraunhofer.aisec.cpg.graph.*
@@ -30,6 +30,7 @@ data class CallerInfo(
     val callerLine: Int?,
     val callSiteCode: String?,
     val callSiteLine: Int?,
+    val resolution: String? = null,
 )
 
 @Serializable
@@ -63,12 +64,13 @@ fun Server.addFindCallersTool() {
             )
         }
 
+        val invocations = NavigationInvocations(result)
         val allResults = targetFunctions.map { targetFunc ->
-            val callerFunctions = result.invocationCallersOf(targetFunc)
+            val callerFunctions = invocations.callers(targetFunc)
 
             // Also find the specific call sites (Call nodes that invoke this function)
             val callSites = result.calls.filter { call ->
-                call.invokes.any { it == targetFunc }
+                invocations.targets(call).any { it == targetFunc }
             }
 
             val callerInfos = callerFunctions.map { callerFunc ->
@@ -83,6 +85,7 @@ fun Server.addFindCallersTool() {
                     callerLine = callerFunc.location?.region?.startLine,
                     callSiteCode = callSite?.code?.take(100),
                     callSiteLine = callSite?.location?.region?.startLine,
+                    resolution = callSite?.let(invocations::resolution),
                 )
             }.sortedBy { it.callerFile }
 

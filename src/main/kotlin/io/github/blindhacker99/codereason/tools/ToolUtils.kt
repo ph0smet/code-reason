@@ -115,11 +115,13 @@ inline fun <reified T> Server.addTool(
             val payload =
                 request.arguments?.toObject<T>()
                     ?: return@addTool CallToolResult(
+                        isError = true,
                         content = listOf(TextContent("Invalid or missing payload."))
                     )
             handler(payload)
         } catch (e: Exception) {
             CallToolResult(
+                isError = true,
                 content = listOf(TextContent("Error: ${e.message ?: e::class.simpleName}"))
             )
         }

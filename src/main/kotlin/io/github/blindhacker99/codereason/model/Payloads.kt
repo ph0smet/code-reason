@@ -15,6 +15,12 @@ data class AnalyzeProjectPayload(
     val path: String,
     @Description("Languages to enable for analysis. Defaults to auto-detect. Options: java, python.")
     val languages: List<String>? = null,
+    @Description("Optional source directories/files relative to path (or absolute within it). Prefer production roots.")
+    val sourceRoots: List<String>? = null,
+    @Description("Return source selection and root diagnostics without building or replacing the graph. Default false.")
+    val preflightOnly: Boolean? = null,
+    @Description("Include test, example, docs and generated directories below the selected roots. Default false. Explicitly selected roots/files are still included.")
+    val includeNonProduction: Boolean? = null,
     @Description("Optional exact include/exclude rules for framework entrypoints. Applied to entrypoint and default call-path queries until the next analysis.")
     val entryPointOverrides: List<EntryPointOverride>? = null,
     @Description("Optional build-aware Java classpath/source roots and existing Python environment. No dependency installation or build command runs in the server.")
@@ -47,6 +53,7 @@ data class CheckInfo(
 data class AnalyzeProjectResult(
     val status: String,
     val filesAnalyzed: Int,
+    val sourceSelection: io.github.blindhacker99.codereason.tools.SourceSelectionReport? = null,
     val totalNodes: Int,
     val functions: Int,
     val calls: Int,
