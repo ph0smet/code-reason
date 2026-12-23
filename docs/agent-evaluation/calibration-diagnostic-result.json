@@ -1,0 +1,33 @@
+{
+  "case": "chain",
+  "arm": "skill",
+  "seconds": 51.884,
+  "exit_code": 0,
+  "timeout": false,
+  "complete": true,
+  "usage": {
+    "input_tokens": 63463,
+    "cached_input_tokens": 55586,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 954,
+    "reasoning_output_tokens": 110
+  },
+  "answer": "**Source reasoning:** Yes. `Entry.render` passes `value` to `Formatter.format` ([Entry.java:3](demo/Entry.java:3)). `Formatter.format` calls `Sink.finish` with `value.trim()` ([Formatter.java:3](demo/Formatter.java:3); [Sink.java:3](demo/Sink.java:3)).\n\n**Graph evidence:** I discovered the Code Reason catalog, read the schemas, indexed all three fixture files, and queried the endpoints. The result was `no_path_in_analyzed_graph`: it reported `Formatter.format(value)` as unresolved (`NO_TARGET`). That graph result does not establish runtime impossibility.\n\nThe retrieved analyze required parameter is `path`; the call-path source selector used is `sourceFunctionName`.",
+  "wire_tools_list": 1,
+  "wire_tool_calls": 2,
+  "wire_tool_successes": 2,
+  "wire_call_names": [
+    "reason_analyze_project",
+    "reason_find_call_paths"
+  ],
+  "wire_request_bytes": 2868,
+  "wire_response_bytes": 32790,
+  "discovery_events_observed": 0,
+  "discovery_event_types": [],
+  "shell_commands_observed": 3,
+  "files_read": null,
+  "initial_tool_schema_visibility": "unobserved",
+  "cost_usd": null,
+  "prompt_sha256": "e6be3baf44996093ceaf155ec1048e6f21455204693476f3d22c2a1dbb344cd0",
+  "voluntary_discovery_calls": null
+}

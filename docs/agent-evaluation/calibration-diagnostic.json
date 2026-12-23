@@ -1,0 +1,25 @@
+{
+  "model": "gpt-6-sol",
+  "effort": "medium",
+  "timeout_seconds": 180,
+  "prompt_prefix": "Read-only source comprehension. Work only inside the current directory. Do not edit files, access network, run the application or inspect other directories. Use whichever available tools are useful; no tool is required. Cite exact source filename:line evidence and distinguish source reasoning from graph evidence. If uncertain, say unknown. Answer briefly.",
+  "cases": [
+    {
+      "id": "chain",
+      "repo": "fixture",
+      "prompt": "Does Entry.render reach Sink.finish? Give the intermediate function and the argument transformation."
+    },
+    {
+      "id": "easy",
+      "repo": "fixture",
+      "prompt": "What integer does Entry.width return?"
+    }
+  ],
+  "order": [
+    {
+      "case": "chain",
+      "arm": "skill",
+      "cue": "Separate integration diagnostic: explicitly discover the Code Reason catalog and read its schemas, then index the fixture and invoke reason_find_call_paths for demo.Entry.render to demo.Sink.finish. Report the result, the actual analyze tool required parameter name and call-path source selector name you retrieved. If discovery is unavailable, state that. Do not send protocol requests through a shell."
+    }
+  ]
+}
