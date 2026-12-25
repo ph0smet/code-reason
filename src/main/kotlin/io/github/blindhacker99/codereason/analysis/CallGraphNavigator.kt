@@ -183,11 +183,14 @@ class CallGraphNavigator(private val result: TranslationResult) {
         val callsById = result.calls.associateBy { it.id.toString() }
         val relevant = mutableListOf<io.github.blindhacker99.codereason.model.AnalysisGap>()
         val incidental = mutableListOf<io.github.blindhacker99.codereason.model.AnalysisGap>()
+        val javaRelevance = JavaUncertaintyRelevance(result, invocations, maxExploredEdges)
         for (gap in gaps.values) {
             val call = callsById[gap.nodeId] ?: continue
             val relevance = when {
                 hasUnboundedDynamicBoundary(call) -> "DYNAMIC_TARGET_NOT_BOUNDED"
+                hasJavaFunctionValueBoundary(call) -> "JAVA_FUNCTION_VALUE_TARGET_NOT_BOUNDED"
                 callbackMayEnter(call, cone) -> "CALLBACK_CANDIDATE_ON_TARGET_CONE"
+                javaRelevance.handles(call) -> javaRelevance.relevance(call, cone)
                 hasDeclaredBodylessTarget(call) -> if (declaredDispatchMayEnter(call, cone))
                     "DECLARED_OVERRIDE_CANDIDATE_ON_TARGET_CONE" else null
                 call.name.localName in coneNames || call.invokes.any { it in cone } -> "CANDIDATE_ON_TARGET_CALL_CONE"
@@ -202,13 +205,15 @@ class CallGraphNavigator(private val result: TranslationResult) {
             QueryBudget("explored_call_edges", maxExploredEdges, exploredEdges, truncated && exploredEdges >= maxExploredEdges),
             QueryBudget("returned_paths", maxPaths, found.size, truncated && found.size >= maxPaths),
             QueryBudget("reverse_call_edges", maxExploredEdges, reverseEdges, reverseLimited),
+            javaRelevance.budget,
         )
         val witness = found.firstOrNull()?.functions?.mapNotNull { f ->
             result.functions.firstOrNull { it.id.toString() == f.nodeId }
         }.orEmpty()
         val graph = if (found.any { path -> path.edges.any { it.resolution != null } })
             "cpg_call_graph_with_derived_navigation" else "cpg_call_graph"
-        val answer = assessment(graph, uniqueSources, target, witness, relevant, incidental, budgets)
+        val answer = assessment(graph, uniqueSources, target, witness, relevant, incidental, budgets,
+            extraAssumptions = listOf("Source-local Java declaration candidates classify uncertainty only; they are not accepted call edges or selected runtime implementations."))
         val status = when (answer.outcome) {
             "witnessed_path" -> "found"
             "unknown" -> "incomplete"
@@ -239,7 +244,7 @@ class CallGraphNavigator(private val result: TranslationResult) {
     private fun unresolved(owner: Function): List<UnresolvedCall> = owner.ownedCalls.mapNotNull { call ->
         val reason = when {
             invocations.resolution(call) != null -> return@mapNotNull null
-            hasDynamicOrCallbackBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
+            hasDynamicOrCallbackBoundary(call) || hasJavaFunctionValueBoundary(call) -> "DYNAMIC_OR_CALLBACK_CALL"
             call.invokes.isEmpty() -> "NO_TARGET"
             call.invokes.all { it.isInferred } -> "INFERRED_TARGET_ONLY"
             hasDeclaredBodylessTarget(call) -> "DECLARED_DISPATCH_WITHOUT_BODY"
